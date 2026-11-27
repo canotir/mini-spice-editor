@@ -1,7 +1,7 @@
 {
   "jelk": 1,
   "name": "mini-spice",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A single-file schematic editor with SPICE netlists that you and Claude share.",
   "license": "MIT",
   "homepage": "https://github.com/canotir/mini-spice-editor",

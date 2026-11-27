@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import test_page as T  # noqa: E402
 import test_m2 as M  # noqa: E402
+import test_m3 as C  # noqa: E402
 
 OUT = os.path.join(HERE, '..', 'docs', 'screenshots') + os.sep
 VIEWPORT_PX = {'width': 1280, 'height': 760}
@@ -22,6 +23,12 @@ UI_MS = 200                # a dialog or a selection draws
 MOUSE_AWAY = (5, 400)      # a point on the palette, so no hover mark shows on the canvas
 BLOCK_X1 = (16, 8)         # grid point inside block X1 of the sample circuit
 PART_R3 = (28, 10)         # grid point of R3 of the sample circuit
+COMMENTS_VIEW = (-1, 3, 39, 19)  # grid box (x0, y0, x1, y1) of the sample circuit, fitted into the smaller canvas
+COMMENTS = [  # (id, n, anchor, kind, priority, by, text, replies, waitingFor)
+    ('k1', 1, {'kind':'part','ref':'R3'}, 'question', 'normal', 'you', 'Is **10k** a good load for the op-amp?',
+     [{'by':'claude','text':'Yes. The output current is 50 µA at 0.5 V. Do you want a 1k test too?'}], 'you'),
+    ('k2', 2, {'kind':'net','net':'VOUT'}, 'bug', 'high', 'you', 'The output clips above 1 V. Check the supply of `U1`.', [], 'claude'),
+    ('k3', 3, {'kind':'point','x':16,'y':16}, 'idea', 'low', 'you', 'Add a second stage here later.', [], None)]
 GALLERY = [('R1','R',4,4,0,{'value':'10k'}),('C1','C',12,4,0,{'value':'100n'}),('L1','L',20,4,0,{'value':'10u'}),('D1','D',28,4,0,{}),('D2','LED',36,4,0,{}),
  ('Q1','NPN',4,14,0,{}),('Q2','PNP',12,14,0,{}),('M1','NMOS',20,14,0,{}),('M2','PMOS',28,14,0,{}),('U1','OPAMP',38,14,0,{}),
  ('V1','V',4,24,0,{'value':'SIN(0 325 50)'}),('I1','I',16,24,0,{'value':'1m'}),('R2','R',24,24,1,{'value':'4k7'}),('Q3','NPN',31,24,1,{}),('X1','SHEET',38,22,0,{'sheet':'s_sub'})]
@@ -57,6 +64,27 @@ async def main():
         await M.open_activity(pg); await M.review(pg, 'c1'); await pg.locator('#mdB details summary').click()
         await pg.wait_for_timeout(UI_MS)
         await pg.screenshot(path=OUT + 'activity-review.png')
+        if errs:
+            print('page errors:', errs)
+        await ctx.close()
+        # 5: comments panel with markers on the sheet
+        ctx, pg, errs = await ctx_page(b)
+        await pg.locator('#md button:has-text("Load the sample circuit")').click(); await pg.wait_for_timeout(SETTLE_MS)
+        cms = [dict(n=n, sheet='s_main', anchor=a, kind=k, priority=pr, by=by, text=t, at='2026-11-27T10:0%d:00Z' % n,
+                    status='open', replies=[dict(r, at='2026-11-27T10:30:00Z') for r in rep], waitingFor=w)
+               for _, n, a, k, pr, by, t, rep, w in COMMENTS]
+        await pg.evaluate(f"(() => {{ const ids = {json.dumps([c[0] for c in COMMENTS])}, cs = {json.dumps(cms)}; ids.forEach((id, i) => __store.set('comments/' + id, cs[i])); __notify(); }})()")
+        await pg.wait_for_timeout(UI_MS)
+        await C.open_panel(pg)
+        # The panel makes the canvas narrower, so fit the circuit again.
+        await pg.evaluate(f"""(() => {{ const [x0, y0, x1, y1] = {list(COMMENTS_VIEW)}; const v = miniSpice.state().view;
+          const g = (miniSpice.toScreen(1, 0)[0] - miniSpice.toScreen(0, 0)[0]) / v.z; const r = document.querySelector('#stage').getBoundingClientRect();
+          const z = Math.min(r.width / ((x1 - x0) * g), r.height / ((y1 - y0) * g));
+          miniSpice.setView((r.width - (x1 - x0) * z * g) / 2 - x0 * z * g, (r.height - (y1 - y0) * z * g) / 2 - y0 * z * g, z); }})()""")
+        await pg.wait_for_timeout(UI_MS)
+        await pg.mouse.move(*MOUSE_AWAY)
+        await pg.wait_for_timeout(UI_MS)
+        await pg.screenshot(path=OUT + 'comments.png')
         if errs:
             print('page errors:', errs)
         await ctx.close()

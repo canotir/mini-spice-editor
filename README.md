@@ -22,6 +22,10 @@ Screenshots of the page, made with headless Chrome from `tests/make_screenshots.
 
 *Activity: the review of a change by Claude, with Undo.*
 
+![The comments panel next to the sample circuit: a question on R3 with a reply from Claude, a bug on the net VOUT and an idea at a point, with numbered markers on the sheet](docs/screenshots/comments.png)
+
+*Comments: numbered markers on the sheet and the comments panel. Refer to a comment as `#n` in the chat.*
+
 ![All part symbols in dark mode, with the safety banner for a 325 V source](docs/screenshots/symbols-dark.png)
 
 *All symbols in dark mode. The red banner warns about a source above 50 V AC.*

@@ -202,6 +202,47 @@ async def main():
         check('minus key zooms out', abs((await state(pg))['view']['z'] - v3['z'] / 1.25) < 1e-9)
         await fixed_view(pg)
 
+        # ---------- moving, turning and mirroring keep the connections ----------
+        async def keeps(name, sid, action, steps=1):
+            await pg.locator(f'#sheetList li[data-sid="{sid}"]').click()
+            await fixed_view(pg)
+            n0 = (await pg.evaluate('miniSpice.netlist()'))['text']
+            await action()
+            st = await state(pg)
+            n1 = (await pg.evaluate('miniSpice.netlist()'))['text']
+            diag = [w for w in st['work']['sheets'][sid]['wires'] if w['a'][0] != w['b'][0] and w['a'][1] != w['b'][1]]
+            check(name, n0 == n1 and not diag, (n1 if n0 != n1 else '') + (f' diagonal: {diag}' if diag else ''))
+            await pg.keyboard.press('Escape')
+            for _ in range(steps):              # undo exactly the edits of this case
+                await pg.keyboard.press('Control+z')
+            await pg.wait_for_timeout(100)
+        async def turn_r3():
+            await click_world(pg, 28, 10)
+            await pg.keyboard.press(' ')
+        async def mirror_u1():
+            await click_world(pg, 20, 10)
+            await pg.keyboard.press('x')
+        async def drag_twice():
+            await drag_world(pg, (18, 16), (18, 18))
+            await drag_world(pg, (18, 18), (21, 19))
+        async def with_wire():
+            await click_world(pg, 28, 10)
+            sx, sy = await pg.evaluate('miniSpice.toScreen(21, 8)')
+            await pg.keyboard.down('Shift')
+            await pg.mouse.click(sx, sy)
+            await pg.keyboard.up('Shift')
+            await drag_world(pg, (28, 10), (28, 13))
+        await keeps('turn (Space) keeps the connections', 's_main', turn_r3)
+        await keeps('mirror (X) keeps the connections', 's_amp', mirror_u1)
+        await keeps('two drags in a row keep the connections', 's_amp', drag_twice, steps=2)
+        await keeps('a selected wire keeps its end on a part that stays', 's_main', with_wire)
+        await pg.evaluate("__cw('sheets/s_main', r => { r.parts.push({ ref: 'C9', type: 'C', x: 9, y: 10, rot: 1, mirror: false, value: '1n' }); r.grounds.push({ x: 9, y: 12, rot: 0 }); })")
+        await pg.wait_for_timeout(300)
+        await keeps('a pin in the middle of a wire stays connected', 's_main', lambda: drag_world(pg, (9, 10), (9, 13)))
+        await pg.evaluate("__cw('sheets/s_main', r => { r.parts = r.parts.filter(p => p.ref !== 'C9'); r.grounds = r.grounds.filter(g => !(g.x === 9 && g.y === 12)); })")
+        await pg.wait_for_timeout(300)
+        await pg.locator('#sheetList li[data-sid="s_main"]').click()
+
         # ---------- hierarchy: open a block, sheet path ----------
         await click_world(pg, 16, 8, dbl=True)            # block X1
         await pg.wait_for_timeout(200)

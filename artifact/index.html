@@ -1373,73 +1373,119 @@ function deleteSel(){
   });
   S.sel.clear(); render();
 }
-function rotateSel(){
-  const items = selItems().filter(x => x.t !== 'w'); if (!items.length) return;
-  mutate(s => { for (const it of items) { const o = s[it.list][it.i]; if (it.t !== 'l') o.rot = (((o.rot | 0) + 1) & 3); } });
-}
-function mirrorSel(){
-  const items = selItems().filter(x => x.t === 'p' && x.o.type !== 'SHEET'); if (!items.length) return;
-  mutate(s => { for (const it of items) { const o = s.parts[it.i]; o.mirror = !(o.mirror === true); } });
-}
 function itemPoints(s, t, o){
   if (t === 'p') return C.partPins(o, S.work.sheets).map(q => [q.x, q.y]);
   if (t === 'w') return [o.a, o.b];
   return [[o.x, o.y]];
 }
-function startMove(p){
-  const s = sheet(), items = selItems();
-  const moving = new Set();                  // points that move: pins of moving parts and label/port/ground points
-  for (const it of items) if (it.t !== 'w') for (const q of itemPoints(s, it.t, it.o)) moving.add(q + '');
-  // labels, grounds and ports that sit on a moving pin move with it, so they stay connected
+const ptKey = q => q[0] + ',' + q[1];
+const sameXY = (a, b) => a[0] === b[0] && a[1] === b[1];
+const isOrtho = w => w.a[0] === w.b[0] || w.a[1] === w.b[1];
+// Move, turn or mirror the selected items and keep every connection (rubber band).
+// s0: the sheet before. sel: selected keys ('p:3', 'w:1', ...). change(t, o): changes one selected item (not wires).
+// delta: [dx, dy] for selected wires when the selection is dragged, or null (turn, mirror).
+// Returns the new sheet. Existing wires keep their index, so a wire selection stays correct; new wires come last.
+function transformConnected(s0, sel, change, delta){
+  const s = JSON.parse(JSON.stringify(s0));
+  const lists = { p: 'parts', l: 'labels', g: 'grounds', o: 'ports' };
+  const moveMap = new Map(), pinDir = new Map(), movedParts = new Set();
+  for (const k of sel) {
+    const [t, si] = k.split(':'), i = +si;
+    if (!lists[t]) continue;
+    const o0 = (s0[lists[t]] || [])[i], o = (s[lists[t]] || [])[i];
+    if (!o0 || !o || (t === 'p' && !C.TYPES[o.type])) continue;
+    const before = itemPoints(s0, t, o0);
+    change(t, o);
+    const after = itemPoints(s, t, o);
+    before.forEach((q, j) => {
+      const n = after[j]; if (!n) return;
+      if (!moveMap.has(ptKey(q))) moveMap.set(ptKey(q), n);
+      // direction of the pin lead at the new place: the wire segment at the pin keeps this direction
+      if (t === 'p') pinDir.set(ptKey(q), Math.abs(n[0] - o.x) >= Math.abs(n[1] - o.y) ? 'h' : 'v');
+    });
+    if (t === 'p') movedParts.add(i);
+  }
+  // labels, grounds and ports on a moved pin go with it
   for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s[list] || []).forEach((o, i) => {
-    if (o && !S.sel.has(t + ':' + i) && moving.has(o.x + ',' + o.y)) items.push({ t, i, list, o });
+    if (o && !sel.has(t + ':' + i) && moveMap.has(o.x + ',' + o.y)) { const n = moveMap.get(o.x + ',' + o.y); o.x = n[0]; o.y = n[1]; }
   });
-  // a pin that touches a pin of a part that does not move gets a new wire, which stretches
-  const still = new Set();
-  (s.parts || []).forEach((q, i) => { if (q && C.TYPES[q.type] && !S.sel.has('p:' + i)) for (const r of C.partPins(q, S.work.sheets)) still.add(r.x + ',' + r.y); });
-  const orig = JSON.parse(JSON.stringify(s));
-  for (const k of moving) if (still.has(k)) { const pt = k.split(',').map(Number); (orig.wires = orig.wires || []).push({ a: pt, b: pt.slice() }); }
-  const stretch = [];                       // [wire index, end] of wires not selected whose ends sit on moving points
-  (orig.wires || []).forEach((w, i) => { if (!w || S.sel.has('w:' + i)) return; if (moving.has(w.a + '')) stretch.push([i, 'a']); if (moving.has(w.b + '')) stretch.push([i, 'b']); });
-  // a new wire from a pin to a fixed pin: only its end at the moving pin stretches
-  const nOld = (s.wires || []).length;
-  for (let j = stretch.length - 1; j >= 0; j--) if (stretch[j][0] >= nOld && stretch[j][1] === 'a') stretch.splice(j, 1);
-  S.drag = { kind: 'move', start: p, last: p, orig: JSON.stringify(orig), base: JSON.stringify(s), items, stretch, moved: false };
+  const wires0 = Array.isArray(s0.wires) ? s0.wires : [];
+  const okW = w => w && Array.isArray(w.a) && Array.isArray(w.b);
+  const unsel0 = wires0.filter((w, i) => okW(w) && !sel.has('w:' + i));
+  // points that do not move: pins of other parts, ends and inner points of wires that are not selected
+  const fixedPins = new Set();
+  (s0.parts || []).forEach((q, i) => { if (!movedParts.has(i) && q && C.TYPES[q.type]) for (const r of C.partPins(q, S.work.sheets)) fixedPins.add(r.x + ',' + r.y); });
+  const onUnsel = q => unsel0.some(w => C.onSeg(q[0], q[1], w.a, w.b));
+  const fixedAt = q => fixedPins.has(ptKey(q)) || onUnsel(q);
+  const wires = s.wires = Array.isArray(s.wires) ? s.wires : [];
+  // [index, moved end, direction, side]: side 'fixed' keeps the run at the fixed end in its direction, so labels
+  // and T connections on it stay; side 'moved' gives the segment at the moved pin the direction of the pin lead
+  const fix = [];
+  wires0.forEach((w0, i) => {
+    if (!okW(w0)) return;
+    const w = wires[i], selW = sel.has('w:' + i);
+    for (const e of ['a', 'b']) {
+      const q0 = w0[e], k = ptKey(q0);
+      if (moveMap.has(k)) w[e] = moveMap.get(k).slice();
+      else if (selW && delta && !fixedAt(q0)) w[e] = [q0[0] + delta[0], q0[1] + delta[1]];
+    }
+    const ma = !sameXY(w.a, w0.a), mb = !sameXY(w.b, w0.b);
+    if ((ma !== mb) && isOrtho(w0) && !isOrtho(w)) fix.push([i, ma ? 'a' : 'b', w0.a[1] === w0.b[1] ? 'h' : 'v', 'fixed']);
+  });
+  // a moved pin in the middle of a wire, or on a pin of a part that stays: a new wire keeps the connection
+  for (const [k, n] of moveMap) {
+    if (!pinDir.has(k)) continue;
+    const q = k.split(',').map(Number);
+    if (sameXY(q, n)) continue;
+    const mid = unsel0.some(w => C.onSeg(q[0], q[1], w.a, w.b) && !sameXY(q, w.a) && !sameXY(q, w.b));
+    if (!mid && !fixedPins.has(k)) continue;
+    wires.push({ a: q, b: n.slice() });
+    if (q[0] !== n[0] && q[1] !== n[1]) fix.push([wires.length - 1, 'b', pinDir.get(k), 'moved']);
+  }
+  // keep the wires horizontal and vertical: add a corner
+  for (const [i, e, dir, side] of fix) {
+    const w = wires[i], M = w[e], F = e === 'a' ? w.b : w.a;
+    const runAtFixedIsH = side === 'fixed' ? dir === 'h' : dir !== 'h';
+    const c = runAtFixedIsH ? [M[0], F[1]] : [F[0], M[1]];
+    wires[i] = { a: F.slice(), b: c };
+    wires.push({ a: c.slice(), b: M.slice() });
+  }
+  return s;
+}
+// Remove wires of length zero after a move. Returns the sheet; the wire indices change.
+function dropZeroWires(s){ s.wires = (s.wires || []).filter(w => !(w && Array.isArray(w.a) && Array.isArray(w.b) && sameXY(w.a, w.b))); return s; }
+function editConnected(keys, change){
+  if (!keys.length) return;
+  const sel = new Set(keys);
+  const s0 = JSON.parse(JSON.stringify(sheet()));
+  mutate(s => { const n = dropZeroWires(transformConnected(s0, sel, change, null)); for (const k of Object.keys(s)) delete s[k]; Object.assign(s, n); });
+  S.sel = new Set([...S.sel].filter(k => !k.startsWith('w:')));
+  render();
+}
+function rotateSel(){
+  const items = selItems().filter(x => x.t !== 'w' && x.t !== 'l');
+  editConnected(items.map(x => x.t + ':' + x.i), (t, o) => { o.rot = (((o.rot | 0) + 1) & 3); });
+}
+function mirrorSel(){
+  const items = selItems().filter(x => x.t === 'p' && x.o.type !== 'SHEET');
+  editConnected(items.map(x => 'p:' + x.i), (t, o) => { o.mirror = !(o.mirror === true); });
+}
+function startMove(p){
+  S.drag = { kind: 'move', start: p, base: JSON.stringify(sheet()), sel: new Set(S.sel), moved: false };
 }
 function doMove(p){
   const d = S.drag; const dx = p[0] - d.start[0], dy = p[1] - d.start[1];
   if (!dx && !dy && !d.moved) return;
   d.moved = true;
-  const s = JSON.parse(d.orig);
-  for (const it of d.items) {
-    const o = s[it.list][it.i];
-    if (it.t === 'w') { o.a = [o.a[0] + dx, o.a[1] + dy]; o.b = [o.b[0] + dx, o.b[1] + dy]; }
-    else { o.x += dx; o.y += dy; }
-  }
-  for (const [i, end] of d.stretch) { const w = s.wires[i]; w[end] = [w[end][0] + dx, w[end][1] + dy]; }
-  S.work.sheets[S.cur] = s;
+  S.work.sheets[S.cur] = transformConnected(JSON.parse(d.base), d.sel, (t, o) => { o.x += dx; o.y += dy; }, [dx, dy]);
   renderItems();
 }
 function endMove(){
   const d = S.drag; S.drag = null;
   if (!d.moved) return;
-  const s = sheet();
-  // keep the wires horizontal and vertical: add a corner to each stretched wire that is now diagonal
-  const fix = new Set(d.stretch.map(([i]) => i));
-  const out = [];
-  (s.wires || []).forEach((w, i) => {
-    if (fix.has(i) && w.a[0] !== w.b[0] && w.a[1] !== w.b[1]) {
-      const movedEnd = d.stretch.find(([j, e]) => j === i)[1];
-      const fixed = movedEnd === 'a' ? w.b : w.a, moved = movedEnd === 'a' ? w.a : w.b;
-      const c = [moved[0], fixed[1]];
-      out.push({ a: fixed, b: c }, { a: c, b: moved });
-    } else if (!(w.a[0] === w.b[0] && w.a[1] === w.b[1])) out.push(w);
-  });
-  s.wires = out;
-  const now = JSON.stringify(s);
+  const now = JSON.stringify(dropZeroWires(sheet()));
   S.work.sheets[S.cur] = JSON.parse(d.base);
-  mutate(sh => { Object.assign(sh, JSON.parse(now)); });
-  // indices of selected wires can change after the corner step; keep the selection of other items
+  mutate(sh => { for (const k of Object.keys(sh)) delete sh[k]; Object.assign(sh, JSON.parse(now)); });
   S.sel = new Set([...S.sel].filter(k => !k.startsWith('w:')));
   render();
 }

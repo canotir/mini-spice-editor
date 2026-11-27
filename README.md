@@ -6,6 +6,26 @@ mini-spice is a schematic editor in one HTML file. It runs as a claude.ai artifa
 
 Status: version 0.2.0 (milestones M1 and M2). The specification is the doc "mini-spice: specification v0.1".
 
+## Screenshots
+
+Screenshots of the page, made with headless Chrome from `tests/make_screenshots.py`. They show sample data.
+
+![The editor with the sample circuit: the top sheet with a sine source, the AMP block and the load resistor, the inspector and the live netlist](docs/screenshots/editor-sample.png)
+
+*The sample circuit. The side panel shows the selected part and the netlist.*
+
+![The AMP subsheet: an op-amp with input and feedback resistors and the ports IN and OUT](docs/screenshots/editor-subsheet.png)
+
+*The subsheet AMP becomes the subcircuit `.subckt AMP IN OUT`.*
+
+![The review of a changeset by Claude: a table of changes and the difference of the netlist](docs/screenshots/activity-review.png)
+
+*Activity: the review of a change by Claude, with Undo.*
+
+![All part symbols in dark mode, with the safety banner for a 325 V source](docs/screenshots/symbols-dark.png)
+
+*All symbols in dark mode. The red banner warns about a source above 50 V AC.*
+
 ## Safety
 
 A simulation does not show that a real circuit is safe. The page shows a warning for sources above 50 V AC or 120 V DC and for mains net labels. The warning does not find all dangers. Work on mains voltage only if you are qualified.

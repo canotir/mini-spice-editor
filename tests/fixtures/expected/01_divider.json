@@ -1,0 +1,5 @@
+{
+ "ok": true,
+ "text": "* Voltage divider\n* mini-spice netlist, algorithm 1\n* top sheet: MAIN\n\n* sheet MAIN\nR1 N1 VOUT 10k\nR2 VOUT 0 4.7k\nV1 N1 0 DC 12\n\n.op\n.end\n",
+ "errors": []
+}

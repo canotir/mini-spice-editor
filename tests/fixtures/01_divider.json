@@ -1,0 +1,87 @@
+{
+ "project": {
+  "title": "Voltage divider",
+  "top": "s_main",
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "active": 0,
+  "rev": 3
+ },
+ "sheets": {
+  "s_main": {
+   "name": "MAIN",
+   "rev": 5,
+   "parts": [
+    {
+     "ref": "V1",
+     "type": "V",
+     "x": 0,
+     "y": 4,
+     "rot": 0,
+     "value": "12"
+    },
+    {
+     "ref": "R1",
+     "type": "R",
+     "x": 4,
+     "y": 2,
+     "rot": 0,
+     "value": "10k"
+    },
+    {
+     "ref": "R2",
+     "type": "R",
+     "x": 8,
+     "y": 4,
+     "rot": 1,
+     "value": "4k7"
+    }
+   ],
+   "wires": [
+    {
+     "a": [
+      0,
+      2
+     ],
+     "b": [
+      2,
+      2
+     ]
+    },
+    {
+     "a": [
+      6,
+      2
+     ],
+     "b": [
+      8,
+      2
+     ]
+    }
+   ],
+   "labels": [
+    {
+     "name": "vout",
+     "x": 8,
+     "y": 2,
+     "rot": 0
+    }
+   ],
+   "grounds": [
+    {
+     "x": 0,
+     "y": 6
+    },
+    {
+     "x": 8,
+     "y": 6
+    }
+   ],
+   "ports": []
+  }
+ },
+ "models": {}
+}

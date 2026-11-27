@@ -1,0 +1,242 @@
+{
+ "project": {
+  "title": "Two RC stages and a buffer",
+  "top": "s_top",
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "ac",
+    "sweep": "dec",
+    "points": 20,
+    "fstart": "10",
+    "fstop": "1Meg"
+   }
+  ],
+  "active": 1,
+  "rev": 1
+ },
+ "sheets": {
+  "s_top": {
+   "name": "TOP",
+   "rev": 1,
+   "parts": [
+    {
+     "ref": "V1",
+     "type": "V",
+     "x": 0,
+     "y": 4,
+     "rot": 0,
+     "value": "DC 0 AC 1"
+    },
+    {
+     "ref": "X1",
+     "type": "SHEET",
+     "x": 4,
+     "y": 0,
+     "rot": 0,
+     "sheet": "s_rc"
+    },
+    {
+     "ref": "X2",
+     "type": "SHEET",
+     "x": 16,
+     "y": 0,
+     "rot": 0,
+     "sheet": "s_rc"
+    },
+    {
+     "ref": "X3",
+     "type": "SHEET",
+     "x": 28,
+     "y": 0,
+     "rot": 0,
+     "sheet": "s_buf"
+    }
+   ],
+   "wires": [
+    {
+     "a": [
+      0,
+      2
+     ],
+     "b": [
+      4,
+      2
+     ]
+    },
+    {
+     "a": [
+      12,
+      2
+     ],
+     "b": [
+      16,
+      2
+     ]
+    },
+    {
+     "a": [
+      24,
+      2
+     ],
+     "b": [
+      28,
+      2
+     ]
+    }
+   ],
+   "labels": [
+    {
+     "name": "OUT",
+     "x": 36,
+     "y": 2
+    }
+   ],
+   "grounds": [
+    {
+     "x": 0,
+     "y": 6
+    }
+   ],
+   "ports": []
+  },
+  "s_rc": {
+   "name": "RC",
+   "rev": 2,
+   "parts": [
+    {
+     "ref": "R1",
+     "type": "R",
+     "x": 2,
+     "y": 2,
+     "rot": 0,
+     "value": "1k"
+    },
+    {
+     "ref": "C1",
+     "type": "C",
+     "x": 6,
+     "y": 4,
+     "rot": 1,
+     "value": "100n"
+    }
+   ],
+   "wires": [
+    {
+     "a": [
+      4,
+      2
+     ],
+     "b": [
+      8,
+      2
+     ]
+    }
+   ],
+   "labels": [],
+   "grounds": [
+    {
+     "x": 6,
+     "y": 6
+    }
+   ],
+   "ports": [
+    {
+     "name": "IN",
+     "dir": "in",
+     "x": 0,
+     "y": 2
+    },
+    {
+     "name": "OUT",
+     "dir": "out",
+     "x": 8,
+     "y": 2
+    }
+   ]
+  },
+  "s_buf": {
+   "name": "BUF",
+   "rev": 1,
+   "parts": [
+    {
+     "ref": "U1",
+     "type": "OPAMP",
+     "x": 6,
+     "y": 2,
+     "rot": 0
+    }
+   ],
+   "wires": [
+    {
+     "a": [
+      0,
+      0
+     ],
+     "b": [
+      2,
+      0
+     ]
+    },
+    {
+     "a": [
+      2,
+      4
+     ],
+     "b": [
+      2,
+      6
+     ]
+    },
+    {
+     "a": [
+      2,
+      6
+     ],
+     "b": [
+      10,
+      6
+     ]
+    },
+    {
+     "a": [
+      10,
+      6
+     ],
+     "b": [
+      10,
+      2
+     ]
+    }
+   ],
+   "labels": [],
+   "grounds": [],
+   "ports": [
+    {
+     "name": "IN",
+     "dir": "in",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "name": "OUT",
+     "dir": "out",
+     "x": 10,
+     "y": 2
+    }
+   ]
+  },
+  "s_unused": {
+   "name": "SPARE",
+   "rev": 1,
+   "parts": [],
+   "wires": [],
+   "labels": [],
+   "grounds": [],
+   "ports": []
+  }
+ },
+ "models": {}
+}

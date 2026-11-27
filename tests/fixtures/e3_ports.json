@@ -1,0 +1,72 @@
+{
+ "project": {
+  "top": "s_t"
+ },
+ "sheets": {
+  "s_t": {
+   "name": "T",
+   "parts": [
+    {
+     "ref": "X1",
+     "type": "SHEET",
+     "x": 0,
+     "y": 0,
+     "rot": 0,
+     "sheet": "s_c"
+    }
+   ]
+  },
+  "s_c": {
+   "name": "C",
+   "parts": [
+    {
+     "ref": "R1",
+     "type": "R",
+     "x": 4,
+     "y": 0,
+     "rot": 0,
+     "value": "1k"
+    }
+   ],
+   "wires": [
+    {
+     "a": [
+      0,
+      0
+     ],
+     "b": [
+      2,
+      0
+     ]
+    }
+   ],
+   "ports": [
+    {
+     "name": "A",
+     "dir": "in",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "name": "B",
+     "dir": "in",
+     "x": 2,
+     "y": 0
+    },
+    {
+     "name": "Z",
+     "dir": "out",
+     "x": 6,
+     "y": 0
+    }
+   ],
+   "grounds": [
+    {
+     "x": 6,
+     "y": 0
+    }
+   ]
+  }
+ },
+ "models": {}
+}

@@ -1,0 +1,5 @@
+{
+ "ok": true,
+ "text": "* Values\n* mini-spice netlist, algorithm 1\n* top sheet: V\n\n* sheet V\nC1 N1 N2 100n\nC2 N3 N4 47u\nC3 N5 N6 1p\nI1 N7 N8 EXP(0 1m 0 1u 1u 1u)\nL1 N9 N10 10m\nR1 N11 N12 4.7\nR2 N13 N14 2.2k\nR3 N15 N16 1Meg\nR4 N17 N18 1Meg\nV1 N19 N20 DC 0 AC 1 SIN(0 170 50)\nV2 N21 N22 PWL(0 0 1m 5 2m 0)\n\n.tran 10n 2m 1m\n.end\n",
+ "errors": []
+}

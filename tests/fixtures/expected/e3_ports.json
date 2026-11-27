@@ -1,0 +1,8 @@
+{
+ "ok": false,
+ "text": "",
+ "errors": [
+  "the port Z is connected to ground",
+  "the ports A and B are connected"
+ ]
+}

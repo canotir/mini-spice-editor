@@ -1,0 +1,14 @@
+{
+ "ok": false,
+ "text": "",
+ "errors": [
+  "the reference R1 is used two times",
+  "a part has an unknown type \"constructor\"",
+  "the part R5 has a position that is not correct",
+  "the part R6 has a position that is not correct",
+  "the model MS_PNP is not a NPN model (Q1)",
+  "the part R1 has no correct value",
+  "the source V1: the source value has characters that are not allowed",
+  "the AC analysis has values that are not correct"
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "project": {
+  "top": "s_a"
+ },
+ "sheets": {
+  "s_a": {
+   "name": "A",
+   "parts": [
+    {
+     "ref": "X1",
+     "type": "SHEET",
+     "x": 0,
+     "y": 0,
+     "rot": 0,
+     "sheet": "s_b"
+    }
+   ]
+  },
+  "s_b": {
+   "name": "B",
+   "parts": [
+    {
+     "ref": "X1",
+     "type": "SHEET",
+     "x": 0,
+     "y": 0,
+     "rot": 0,
+     "sheet": "s_a"
+    }
+   ]
+  }
+ },
+ "models": {}
+}

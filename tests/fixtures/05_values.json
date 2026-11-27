@@ -1,0 +1,117 @@
+{
+ "project": {
+  "title": "Values",
+  "top": "s_v",
+  "analyses": [
+   {
+    "type": "tran",
+    "step": "10n",
+    "stop": "2m",
+    "start": "1m"
+   }
+  ],
+  "active": 0,
+  "rev": 1
+ },
+ "sheets": {
+  "s_v": {
+   "name": "V",
+   "rev": 1,
+   "parts": [
+    {
+     "ref": "R1",
+     "type": "R",
+     "x": 0,
+     "y": 0,
+     "rot": 0,
+     "value": "4R7"
+    },
+    {
+     "ref": "R2",
+     "type": "R",
+     "x": 10,
+     "y": 0,
+     "rot": 0,
+     "value": "2.2 kΩ"
+    },
+    {
+     "ref": "R3",
+     "type": "R",
+     "x": 20,
+     "y": 0,
+     "rot": 0,
+     "value": "1M"
+    },
+    {
+     "ref": "R4",
+     "type": "R",
+     "x": 30,
+     "y": 0,
+     "rot": 0,
+     "value": "999999.5"
+    },
+    {
+     "ref": "C1",
+     "type": "C",
+     "x": 0,
+     "y": 10,
+     "rot": 0,
+     "value": "100nF"
+    },
+    {
+     "ref": "C2",
+     "type": "C",
+     "x": 10,
+     "y": 10,
+     "rot": 0,
+     "value": "47µ"
+    },
+    {
+     "ref": "C3",
+     "type": "C",
+     "x": 20,
+     "y": 10,
+     "rot": 0,
+     "value": 1e-12
+    },
+    {
+     "ref": "L1",
+     "type": "L",
+     "x": 30,
+     "y": 10,
+     "rot": 0,
+     "value": "10mH"
+    },
+    {
+     "ref": "V1",
+     "type": "V",
+     "x": 0,
+     "y": 20,
+     "rot": 0,
+     "value": "sin(0, 170, 50) ac 1 dc 0"
+    },
+    {
+     "ref": "V2",
+     "type": "V",
+     "x": 10,
+     "y": 20,
+     "rot": 0,
+     "value": "PWL(0 0 1m 5 2m 0)"
+    },
+    {
+     "ref": "I1",
+     "type": "I",
+     "x": 20,
+     "y": 20,
+     "rot": 0,
+     "value": "EXP(0 1m 0 1u 1u 1u)"
+    }
+   ],
+   "wires": [],
+   "labels": [],
+   "grounds": [],
+   "ports": []
+  }
+ },
+ "models": {}
+}

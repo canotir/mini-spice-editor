@@ -30,18 +30,73 @@ Screenshots of the page, made with headless Chrome from `tests/make_screenshots.
 
 A simulation does not show that a real circuit is safe. The page shows a warning for sources above 50 V AC or 120 V DC and for mains net labels. The warning does not find all dangers. Work on mains voltage only if you are qualified.
 
-## Setup
+## Installation
 
-1. Ask Claude on claude.ai to publish `artifact/index.html` as a new artifact.
-2. Tell Claude to declare these capabilities for the artifact:
+> [!TIP]
+> **Use jelk.** jelk installs the page and the skill together. It checks the release before it installs anything, and it keeps your circuits when you update.
 
-   ```json
-   {"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}
+### With jelk (recommended)
+
+[jelk](https://github.com/canotir/jelk) is a package manager for Claude. It runs as a skill in the chat. Type this in a chat on claude.ai:
+
+```
+/jelk install mini-spice
+```
+
+jelk does these steps for you:
+
+1. It finds the newest release in the jelk registry and shows you its license, capabilities and review date.
+2. It examines the release: the tag must point to the reviewed commit, and each file must have the reviewed SHA-256 hash.
+3. It asks for your approval of each part: the page (artifact) and the skill `/mini-spice`.
+4. It asks for the name of the artifact, publishes the page and declares its database.
+5. It shows the skill as a card. Save the card to install the skill.
+
+Other jelk commands for mini-spice:
+
+| Command | Function |
+|---|---|
+| `/jelk update mini-spice` | Update your mini-spice artifacts and the skill. Your circuits stay. |
+| `/jelk list` | Show the installed packages, their versions and the available updates |
+| `/jelk open <artifact>` | Load the rules for Claude and continue the work in one artifact |
+
+> [!NOTE]
+> jelk is in development. mini-spice is not in the jelk registry yet. Until then, use the manual installation.
+
+### Manual installation
+
+Use a release tag (`vX.Y.Z`), not a branch. The releases are on the [tags page](https://github.com/canotir/mini-spice-editor/tags).
+
+**Way 1: install the skill, then let it publish the page.**
+
+1. Send this message to Claude in a chat on claude.ai. Replace `vX.Y.Z` with the newest release.
+
+   ```text
+   Clone the tag vX.Y.Z of https://github.com/canotir/mini-spice-editor.
+   Read skill/SKILL.md completely and propose it to me as the new skill "mini-spice".
    ```
 
-3. Open the artifact. Select **Load the sample circuit** or **Start an empty project**.
+2. Examine the skill text on the card. Then save the card.
+3. Type `/mini-spice new`. The skill asks for a name, publishes the page and declares its database.
 
-If the database is not available, the page starts in browser-only mode. The status bar then shows "Browser storage only".
+If your chat cannot show a skill card, download `skill/SKILL.md` from the release and upload it in the skill settings of Claude.
+
+**Way 2: publish the page without the skill.**
+
+1. Send this message to Claude in a chat on claude.ai. Replace `vX.Y.Z` with the newest release.
+
+   ```text
+   Clone the tag vX.Y.Z of https://github.com/canotir/mini-spice-editor.
+   Publish artifact/index.html without changes as a new artifact with the name "mini-spice".
+   Declare these capabilities for it:
+   {"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}
+   Then read claude/integration.md. Use it when I ask you to change the circuit.
+   ```
+
+2. Open the artifact. Select **Load the sample circuit** or **Start an empty project**.
+
+**Manual update:** type `/mini-spice update` (way 1). Without the skill, ask Claude to publish `artifact/index.html` of the new tag to your existing artifact. The database and your circuits stay. Read `CHANGELOG.md` and `claude/data-notes.md` of the new release first.
+
+If the database is not available, the page starts in browser-only mode. The status bar then shows "Browser storage only". In this mode the circuit stays only in your browser, and Claude cannot read it.
 
 ## Use
 
@@ -86,7 +141,7 @@ python3 tests/test_m2.py        # browser tests for changesets, history and rest
 python3 tests/test_package.py   # manifest, versions and skill file
 ```
 
-Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 60 of 60 checks in `test_page.py`, 58 of 58 checks in `test_m2.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input, the real claude.ai database.
+Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 60 of 60 checks in `test_page.py`, 58 of 58 checks in `test_m2.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input. The real claude.ai database was tested only in one demo artifact (sync and netlist write).
 
 ## Skill for Claude
 
@@ -101,7 +156,7 @@ Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value v
 | `/mini-spice netlist` | Make the netlist with `claude/netlist.py` and write it if it is out of date |
 | `/mini-spice update-skill` | Update the skill from a newer release |
 
-To install the skill, ask Claude to propose `skill/SKILL.md` as a new skill, then save the review card. The skill uses only release tags (`vX.Y.Z`). `claude/integration.md` tells Claude how to read and change a project.
+To install the skill, see [Installation](#installation). The skill uses only release tags (`vX.Y.Z`). `claude/integration.md` tells Claude how to read and change a project.
 
 ## License
 

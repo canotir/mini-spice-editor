@@ -14,7 +14,17 @@
 - Restore of a deleted sheet from the history. The revision numbers continue.
 - Compare button in the conflict bar.
 - Trackpad support: two-finger scroll moves the view, pinch zooms (also Safari gestures). `Ctrl` + wheel and the keys `+` `-` zoom.
-- Tests: `tests/test_m2.py` (38 checks).
+- Skill `/mini-spice` (`skill/SKILL.md`) with the commands new, update, open, list, netlist and update-skill.
+- `claude/integration.md`: the rules for Claude in a mini-spice project.
+- Tests: `tests/test_m2.py` (48 checks), `tests/test_package.py` (19 checks).
+
+### Fixed (independent review)
+
+- Undo sets "undone" only if a record was undone and no error occurred. Undo messages go to `undoNotes`. The notes of Claude stay.
+- The review compares the full text of a model. Before, it compared only the first 4000 characters.
+- Undo and restore do not bring back a name that another sheet or model uses now.
+- Entries for the same record are merged. A changeset with more than 200 records is not undone.
+- The undo result does not replace another dialog.
 
 ### Not yet present
 

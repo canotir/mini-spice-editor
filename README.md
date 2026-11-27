@@ -63,13 +63,25 @@ python3 claude/netlist.py state.json > circuit.cir
 python3 tests/test_netlist.py   # page core (Node.js) and netlist.py against the expected files
 python3 tests/test_page.py      # browser tests with a mock database (Playwright, Chrome)
 python3 tests/test_m2.py        # browser tests for changesets, history and restore
+python3 tests/test_package.py   # manifest, versions and skill file
 ```
 
-Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 55 of 55 checks in `test_page.py` and 38 of 38 checks in `test_m2.py` passed. Not tested: ngspice, LTspice, touch input, the real claude.ai database.
+Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 60 of 60 checks in `test_page.py`, 48 of 48 checks in `test_m2.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input, the real claude.ai database.
 
-## Files that are not present yet
+## Skill for Claude
 
-`skill/SKILL.md` and `claude/integration.md` come in milestone M6. `jelk.json` refers to them already.
+`skill/SKILL.md` is the skill `/mini-spice`. It works like `/mini-code`:
+
+| Command | Function |
+|---|---|
+| `/mini-spice new` | Publish a new mini-spice artifact from a release, with its database |
+| `/mini-spice update` | Update your mini-spice artifacts to a newer release |
+| `/mini-spice open` | Show the status of one project and continue the work |
+| `/mini-spice list` | List your mini-spice artifacts and their versions |
+| `/mini-spice netlist` | Make the netlist with `claude/netlist.py` and write it if it is out of date |
+| `/mini-spice update-skill` | Update the skill from a newer release |
+
+To install the skill, ask Claude to propose `skill/SKILL.md` as a new skill, then save the review card. The skill uses only release tags (`vX.Y.Z`). `claude/integration.md` tells Claude how to read and change a project.
 
 ## License
 

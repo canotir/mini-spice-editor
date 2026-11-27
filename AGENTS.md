@@ -9,6 +9,7 @@ mini-spice is a jelk package: a schematic editor in one HTML file, plus a skill.
 ## Structure
 - `artifact/index.html`: the page. The block `<script id="ms-core">` holds the netlist algorithm.
 - `claude/netlist.py`: the reference netlister (Python standard library only).
+- `claude/integration.md`: the rules for Claude in a project. `skill/SKILL.md`: the skill `/mini-spice`.
 - `tests/`: netlist fixtures, browser tests, database mock.
 
 ## Hardware
@@ -17,6 +18,7 @@ None.
 ## Commands
 - Netlist tests: `python3 tests/test_netlist.py` (needs Node.js).
 - Browser tests: `python3 tests/test_page.py` and `python3 tests/test_m2.py` (need Playwright for Python and Chrome).
+- Package checks: `python3 tests/test_package.py`.
 - Netlist of a state file: `python3 claude/netlist.py STATE.json`.
 
 ## Tools

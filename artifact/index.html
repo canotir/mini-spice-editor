@@ -863,6 +863,7 @@ async function busy(fn){ S.busy++; renderStatus(); try { return await fn(); } fi
 let modalGen = 0;
 function modal(title, build, wide){
   const md = $('#md'), b = $('#mdB'), gen = ++modalGen;
+  S.activityOpen = null;                         // a closed Activity list must not draw again
   $('#mdT').textContent = title; b.textContent = '';
   $('#md .box').classList.toggle('wide', !!wide);
   md.hidden = false;
@@ -1963,7 +1964,7 @@ async function start(){
 const RE_UNIT_PATH = /^(meta\/project|sheets\/s_[a-z0-9_]{1,32}|models\/m_[a-z0-9_]{1,32})$/;
 const CS_OPS = ['create', 'edit', 'delete'];
 const CS_STATES = ['applied', 'undone', 'proposed', 'accepted', 'rejected'];
-const MAX_CS_SHOWN = 100, MAX_TEXT_CHARS_SHOWN = 4000, MAX_DIFF_CELLS = 4e6;
+const MAX_CS_SHOWN = 100, MAX_CS_UNITS = 200, MAX_TEXT_CHARS_SHOWN = 4000, MAX_DIFF_CELLS = 4e6;
 const SEEN_CS_KEY = 'mini-spice:v1:seen-cs';
 const keyOf = path => path === 'meta/project' ? 'project' : path;
 function unitName(path){
@@ -1973,9 +1974,21 @@ function unitName(path){
   const m = S.work.models[id] || S.base.models[id]; return 'model ' + (m && m.name || id);
 }
 // Only correct entries are used. Other entries stay in the record, but the page ignores them.
+// Entries for the same record are merged into one (first baseRev, last newRev), so undo goes back to the first state.
+// Returns { list, cut }: cut is true if the changeset has more correct entries than MAX_CS_UNITS.
 function csEntries(cs){
-  return (Array.isArray(cs && cs.units) ? cs.units : []).filter(u => u && typeof u === 'object' && typeof u.unit === 'string' && RE_UNIT_PATH.test(u.unit)
+  const ok = (Array.isArray(cs && cs.units) ? cs.units : []).filter(u => u && typeof u === 'object' && typeof u.unit === 'string' && RE_UNIT_PATH.test(u.unit)
     && CS_OPS.includes(u.op) && Number.isInteger(u.baseRev) && u.baseRev >= 0 && (u.newRev === undefined || u.newRev === null || Number.isInteger(u.newRev)));
+  const byUnit = new Map();
+  for (const u of ok) { if (!byUnit.has(u.unit)) byUnit.set(u.unit, []); byUnit.get(u.unit).push(u); }
+  const list = [];
+  for (const [unit, arr] of byUnit) {
+    const first = arr[0], last = arr[arr.length - 1];
+    let op = first.op === 'create' ? (last.op === 'delete' ? null : 'create') : (last.op === 'delete' ? 'delete' : 'edit');
+    if (!op) continue;                       // created and deleted in the same changeset: nothing to show or undo
+    list.push({ unit, op, baseRev: op === 'create' ? 0 : first.baseRev, newRev: op === 'delete' ? null : last.newRev, merged: arr.length });
+  }
+  return { list: list.slice(0, MAX_CS_UNITS), cut: list.length > MAX_CS_UNITS };
 }
 const textOf = (v, max) => typeof v === 'string' ? v.slice(0, max || MAX_TEXT_CHARS_SHOWN) : '';
 const listOf = v => Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 50) : [];
@@ -2048,7 +2061,8 @@ function unitDiff(path, a, b){
   const rows = [];
   const fields = path === 'meta/project' ? ['title', 'top', 'active', 'analyses'] : ['name', 'kind', 'license', 'source'];
   for (const f of fields) if (show((a || {})[f]) !== show((b || {})[f])) rows.push([path === 'meta/project' ? 'Project changed' : 'Model changed', f, show((a || {})[f]).slice(0, 200), show((b || {})[f]).slice(0, 200)]);
-  const text = path.startsWith('models/') && textOf((a || {}).text) !== textOf((b || {}).text) ? [textOf((a || {}).text), textOf((b || {}).text)] : null;
+  const full = r => r && typeof r.text === 'string' ? r.text : '';     // compare the full text; only the display is limited
+  const text = path.startsWith('models/') && full(a) !== full(b) ? [full(a), full(b)] : null;
   return { rows, refs: new Set(), text };
 }
 // Line diff with the longest common subsequence. Returns [{t: ' '|'+'|'-', s}], or null if the texts are too long.
@@ -2096,7 +2110,7 @@ async function histRec(key, rev){
   try {
     const d = await withRetry(() => S.db.doc('history/' + histKey(key) + '@' + rev).get());
     const v = d.exists ? d.data() : null;
-    return v && v.record && typeof v.record === 'object' && !Array.isArray(v.record) ? v.record : null;
+    return v && v.unit === recPath(key) && v.rev === rev && v.record && typeof v.record === 'object' && !Array.isArray(v.record) ? v.record : null;
   } catch (e) { return null; }
 }
 async function histList(key){
@@ -2119,7 +2133,7 @@ function applyChangesets(snap){
   if (S.activityOpen) S.activityOpen();
 }
 function seenCs(){ try { return localStorage.getItem(SEEN_CS_KEY) || ''; } catch (e) { return S.seenCsMem || ''; } }
-function setSeenCs(at){ S.seenCsMem = at; try { localStorage.setItem(SEEN_CS_KEY, at); } catch (e) { /* memory only */ } }
+function setSeenCs(at){ const now = nowIso(); if (at > now) at = now; S.seenCsMem = at; try { localStorage.setItem(SEEN_CS_KEY, at); } catch (e) { /* memory only */ } }
 function renderActivityDot(){
   const seen = seenCs();
   const fresh = (S.changesets || []).some(c => c.v.by === 'claude' && textOf(c.v.at) > seen);
@@ -2146,7 +2160,9 @@ function activityDialog(){
         el('span', { class: 'hint' }, head, (v.by === 'claude' ? 'Claude' : v.by === 'you' ? 'You' : 'Unknown') + (timeText(v.at) ? ' · ' + timeText(v.at) : ''));
         richText(card, v.summary);
         const chips = el('div', { class: 'chips' }, card);
-        for (const u of csEntries(v)) el('span', { class: 'chip' }, chips, u.op + ' ' + unitName(u.unit) + (u.op === 'edit' ? ' (rev ' + u.baseRev + ' → ' + (u.newRev ?? '?') + ')' : ''));
+        const ce = csEntries(v);
+        for (const u of ce.list) el('span', { class: 'chip' }, chips, u.op + ' ' + unitName(u.unit) + (u.op === 'edit' ? ' (rev ' + u.baseRev + ' → ' + (u.newRev ?? '?') + ')' : ''));
+        if (ce.cut) el('span', { class: 'chip' }, chips, 'more than ' + MAX_CS_UNITS + ' records');
         const t = v.tests && typeof v.tests === 'object' ? v.tests : null;
         if (t) {
           const line = el('div', { class: 'hint' }, card, 'Tests: ' + textOf(t.state, 40) + (t.command ? ' · ' : ''));
@@ -2154,7 +2170,7 @@ function activityDialog(){
           if (t.log) { const det = el('details', null, card); el('summary', null, det, 'Test log'); el('pre', { class: 'diff' }, det, textOf(t.log)); }
         }
         const lst = (label, arr) => { if (!arr.length) return; const d = el('div', { class: 'hint' }, card, label + ': '); const ul = el('ul', null, d); for (const x of arr) el('li', null, ul, x); };
-        lst('Open points', listOf(v.open)); lst('Not tested', listOf(v.untested)); lst('Notes', listOf(v.notes));
+        lst('Open points', listOf(v.open)); lst('Not tested', listOf(v.untested)); lst('Notes from Claude', listOf(v.notes)); lst('Notes from the undo', listOf(v.undoNotes));
         const r = el('div', { class: 'btns' }, card);
         el('button', { 'data-ra': 'review' }, r, 'Review').onclick = () => reviewDialog(id);
       }
@@ -2174,7 +2190,8 @@ async function entryRecords(u){
   const old = u.op === 'create' ? null : await histRec(key, u.baseRev);
   if (u.op !== 'create' && !old) notes.push('The revision ' + u.baseRev + ' is not in the history any more.');
   let nw = null;
-  if (u.op !== 'delete') {
+  if (u.op !== 'delete' && !Number.isInteger(u.newRev)) notes.push('The changeset does not give the new revision of the ' + unitName(u.unit) + '.');
+  else if (u.op !== 'delete') {
     if (cur && Number.isInteger(u.newRev) && (+cur.rev || 0) === u.newRev) nw = cur;
     else {
       nw = Number.isInteger(u.newRev) ? await histRec(key, u.newRev) : null;
@@ -2198,7 +2215,7 @@ function reviewDialog(cid){
   const v = item.v;
   modal('Changeset #' + (Number.isInteger(v.n) ? v.n : '?'), async (b, close, alive) => {
     const wait = el('p', { class: 'hint' }, b, 'Loading the revisions…');
-    const entries = csEntries(v);
+    const ce = csEntries(v), entries = ce.list;
     const recs = [];
     for (const u of entries) recs.push({ u, ...(await entryRecords(u)) });
     if (!alive()) return;
@@ -2208,13 +2225,15 @@ function reviewDialog(cid){
     for (const r of recs) {
       const sec = el('div', { class: 'rvf' }, b);
       el('h3', null, sec, unitName(r.u.unit) + ': ' + r.u.op + (r.u.op === 'edit' ? ' (rev ' + r.u.baseRev + ' → ' + (r.u.newRev ?? '?') + ')' : ''));
+      if (r.u.merged > 1) el('p', { class: 'hint' }, sec, 'The changeset has ' + r.u.merged + ' entries for this record. They are shown as one change.');
       for (const n of r.notes) el('p', { class: 'rvnote' }, sec, n);
       const d = unitDiff(r.u.unit, r.old, r.nw);
-      drawRows(sec, d.rows);
+      if (d.rows.length || !d.text) drawRows(sec, d.rows);
       if (d.text) drawLineDiff(sec, d.text[0], d.text[1]);
       if (!hl && r.u.unit.startsWith('sheets/') && d.refs.size && r.nw) hl = { sid: r.u.unit.slice(7), refs: d.refs };
     }
     if (!entries.length) el('p', null, b, 'This changeset lists no records.');
+    if (ce.cut) el('p', { class: 'rvnote' }, b, 'The changeset has more than ' + MAX_CS_UNITS + ' records. Only the first ' + MAX_CS_UNITS + ' are shown, and undo is not possible.');
     if (entries.length) {
       const before = C.makeNetlist(stateWith(S.base, recs, 'old')), after = C.makeNetlist(stateWith(S.base, recs, 'nw'));
       const det = el('details', null, b);
@@ -2223,41 +2242,60 @@ function reviewDialog(cid){
     }
     const r = el('div', { class: 'btns' }, b);
     if (hl && S.work.sheets[hl.sid]) el('button', null, r, 'Show on sheet').onclick = () => { close(); showOnSheet(hl); };
-    if (v.state === 'applied' && editable() && entries.length) el('button', { class: 'danger' }, r, 'Undo this changeset').onclick = () => confirmUndo(cid, b, close);
+    if (v.state === 'applied' && editable() && entries.length && !ce.cut) el('button', { class: 'danger' }, r, 'Undo this changeset').onclick = () => confirmUndo(cid, b, close, alive);
     if (v.state === 'proposed') el('p', { class: 'hint' }, b, 'This is a proposal. Apply and reject come in a later version (M4).');
     el('button', null, r, 'Close').onclick = close;
   }, true);
 }
-function confirmUndo(cid, b, close){
+function confirmUndo(cid, b, close, alive){
   b.textContent = '';
   el('p', null, b, 'Undo this changeset? The page writes the old revisions back as new revisions. Records that changed later stay as they are.');
   const r = el('div', { class: 'btns' }, b);
   el('button', { class: 'danger' }, r, 'Undo').onclick = async () => {
     r.querySelectorAll('button').forEach(x => x.disabled = true);
     const res = await busy(() => undoChangeset(cid));
+    const title = res.refused ? 'Changeset not undone' : res.done && !res.failed ? 'Changeset undone' : res.done ? 'Changeset partly undone' : 'Changeset not undone';
+    const text = res.refused || (res.done && !res.failed ? (res.notes.length ? 'Some records were not undone:' : 'All records were undone.')
+      : res.done ? 'Some records were undone, but errors occurred. The changeset stays "applied":' : 'No record was undone. The changeset stays "applied":');
+    // the user can close the dialog while the undo runs: then show the result as a message
+    if (!alive()) { toast(title + (res.notes && res.notes.length ? ': ' + res.notes[0] : '.'), res.done && !res.failed ? undefined : 'err'); return; }
     b.textContent = '';
-    $('#mdT').textContent = res.refused ? 'Changeset not undone' : 'Changeset undone';
-    el('p', null, b, res.refused || (res.notes.length ? 'Some records were not undone:' : 'All records were undone.'));
+    $('#mdT').textContent = title;
+    el('p', null, b, text);
     if (res.notes && res.notes.length) { const ul = el('ul', null, b); for (const n of res.notes) el('li', null, ul, n); }
     el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close;
   };
   el('button', null, r, 'Cancel').onclick = close;
 }
+// A name in an old revision can be in use by another sheet or model now. Then a restore would break the netlist.
+function nameClash(path, rec, which){
+  if (path === 'meta/project' || !rec || typeof rec.name !== 'string') return false;
+  const id = path.split('/')[1], u = rec.name.toUpperCase();
+  const st = S[which || 'base'];
+  return !!C.BUILTIN[u] || Object.keys(st.sheets).some(k => k !== id && String(st.sheets[k] && st.sheets[k].name).toUpperCase() === u)
+    || Object.keys(st.models).some(k => k !== id && String(st.models[k] && st.models[k].name).toUpperCase() === u);
+}
+// Returns { refused } or { done, failed, notes }. The state becomes "undone" only if at least one record was undone and no error occurred.
+// Undo messages go to undoNotes; the notes of Claude stay as they are.
 async function undoChangeset(cid){
   const ref = S.db.doc('changesets/' + cid);
   let cs;
   try { const snap = await withRetry(() => ref.get()); cs = snap.exists ? snap.data() : null; } catch (e) { return { refused: 'Could not read the changeset (' + (e && e.code) + ').' }; }
   if (!cs || cs.state !== 'applied') return { refused: 'The changeset is not in the state "applied" any more.' };
-  const entries = csEntries(cs);
+  const ce = csEntries(cs), entries = ce.list;
+  if (ce.cut) return { refused: 'The changeset has more than ' + MAX_CS_UNITS + ' records. The page does not undo it.' };
+  if (!entries.length) return { refused: 'The changeset lists no records.' };
   const blocked = entries.map(u => keyOf(u.unit)).filter(k => isDirty(k) || S.conflicts.has(k));
   if (blocked.length) return { refused: 'Save or discard your edits first: ' + blocked.map(k => unitName(recPath(k))).join(', ') + '.' };
   const notes = [];
+  let done = 0, failed = 0;
   for (const u of entries.slice().reverse()) {
     const key = keyOf(u.unit), name = unitName(u.unit), dref = S.db.doc(u.unit);
     try {
       const cur = await withRetry(() => dref.get());
       const curData = cur.exists ? cur.data() : null, curRev = curData ? +curData.rev || 0 : 0;
       const rec = (old, rev) => ({ ...strip(old), rev, by: 'you', byUser: S.uid || null, at: nowIso(), changeset: null });
+      if (u.op !== 'delete' && !Number.isInteger(u.newRev)) { notes.push('The ' + name + ' was not undone: the changeset does not give its new revision.'); continue; }
       if (u.op === 'create') {
         if (!curData || curRev !== u.newRev) { notes.push('The ' + name + ' was not undone: it changed later.'); continue; }
         await saveHistory(key, curData); await withRetry(() => dref.delete());
@@ -2265,19 +2303,25 @@ async function undoChangeset(cid){
         if (!curData || curRev !== u.newRev) { notes.push('The ' + name + ' was not undone: it changed later.'); continue; }
         const old = await histRec(key, u.baseRev);
         if (!old) { notes.push('The ' + name + ' was not undone: revision ' + u.baseRev + ' is not in the history.'); continue; }
+        if (nameClash(u.unit, old)) { notes.push('The ' + name + ' was not undone: its old name ' + String(old.name) + ' is used by another sheet or model now.'); continue; }
         await saveHistory(key, curData); await withRetry(() => dref.set(rec(old, curRev + 1)));
       } else {
         if (curData) { notes.push('The ' + name + ' was not restored: it exists again.'); continue; }
         const old = await histRec(key, u.baseRev);
         if (!old) { notes.push('The ' + name + ' was not restored: revision ' + u.baseRev + ' is not in the history.'); continue; }
+        if (nameClash(u.unit, old)) { notes.push('The ' + name + ' was not restored: its name ' + String(old.name) + ' is used by another sheet or model now.'); continue; }
         const rev = (await lastHistRev(key)) + 1;
         await withRetry(() => dref.set(rec(old, rev)));
       }
-    } catch (e) { notes.push('The ' + name + ' was not undone (' + (e && e.code || 'error') + ').'); }
+      done++;
+    } catch (e) { failed++; notes.push('The ' + name + ' was not undone (' + (e && e.code || 'error') + ').'); }
   }
-  try { await withRetry(() => ref.set({ ...cs, state: 'undone', notes, undoneAt: nowIso(), undoneBy: 'you' })); }
-  catch (e) { notes.push('The state of the changeset was not written (' + (e && e.code) + ').'); }
-  return { notes };
+  if (done) {
+    const upd = failed ? { ...cs, undoNotes: notes, undoTriedAt: nowIso() } : { ...cs, state: 'undone', undoNotes: notes, undoneAt: nowIso(), undoneBy: 'you' };
+    try { await withRetry(() => ref.set(upd)); }
+    catch (e) { failed++; notes.push('The changeset record was not updated (' + (e && e.code) + ').'); }
+  }
+  return { done, failed, notes };
 }
 function showOnSheet(hl){
   S.hl = hl;
@@ -2319,7 +2363,7 @@ function compareDialog(title, key, before, after, back, restore){
   modal(title, (b, close) => {
     el('p', { class: 'hint' }, b, 'Before: the older revision. After: your current version.');
     const d = unitDiff(recPath(key), before, after);
-    drawRows(b, d.rows);
+    if (d.rows.length || !d.text) drawRows(b, d.rows);
     if (d.text) drawLineDiff(b, d.text[0], d.text[1]);
     const r = el('div', { class: 'btns' }, b);
     if (restore) el('button', { class: 'primary' }, r, 'Restore this revision').onclick = () => { close(); restore(); };
@@ -2328,6 +2372,7 @@ function compareDialog(title, key, before, after, back, restore){
   }, true);
 }
 function restoreRev(sid, rev, rec){
+  if (nameClash('sheets/' + sid, rec, 'work')) { toast('Revision ' + rev + ' is not restored: its name ' + String(rec.name) + ' is used by another sheet or model now.', 'err'); return; }
   const content = strip(clone(rec));
   if (S.work.sheets[sid]) {
     const prev = S.cur; S.cur = sid;
@@ -2375,7 +2420,7 @@ function conflictCompare(){
     for (const [k, remote] of S.conflicts) {
       el('h3', null, b, unitName(recPath(k)) + (remote ? ' (their rev ' + remote.rev + ', by ' + (remote.by === 'claude' ? 'Claude' : show(remote.by) || '?') + ')' : ' (deleted in the project)'));
       const d = unitDiff(recPath(k), remote, getUnit('work', k));
-      drawRows(b, d.rows);
+      if (d.rows.length || !d.text) drawRows(b, d.rows);
       if (d.text) drawLineDiff(b, d.text[0], d.text[1]);
     }
     const r = el('div', { class: 'btns' }, b);

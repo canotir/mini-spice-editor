@@ -1198,7 +1198,7 @@ function renderInspector(){
       const ports = s.ports || [];
       el('div', { class: 'hint' }, box, ports.length ? 'Port order (subcircuit nodes): ' + ports.map(p => p && p.name).join(', ') : 'This sheet has no ports. Add ports (P) to connect it to its block.');
     }
-    el('div', { class: 'hint', style: 'margin-top:6px' }, box, 'Click a part to edit it. W draws wires. Space turns, X mirrors, Delete deletes. Double-click a block to open its sheet.');
+    el('div', { class: 'hint', style: 'margin-top:6px' }, box, 'Click a part to edit it. W draws wires. Space turns, X mirrors, Delete deletes. Double-click a block to open its sheet. Scroll with two fingers to move the view, pinch to zoom.');
     return;
   }
   if (items.length > 1) {
@@ -1510,13 +1510,40 @@ cv.addEventListener('pointerup', e => {
   }
 });
 cv.addEventListener('pointerleave', () => { if (!S.drag && !panning) { S.pointer = null; renderGhost(); renderOver(); } });
-cv.addEventListener('wheel', e => {
-  e.preventDefault();
-  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-  const z0 = S.view.z, z = Math.min(8, Math.max(.3, z0 * Math.pow(1.0015, -e.deltaY)));
+// Trackpad and mouse: scroll pans, pinch (Ctrl + wheel in Chrome and Firefox, gesture events in Safari) zooms.
+const ZOOM_MIN = .3, ZOOM_MAX = 8;
+const PINCH_RATE = .01;            // zoom exponent per wheel delta unit; a trackpad pinch gives small deltas
+const WHEEL_DELTA_MAX = 50;        // a mouse wheel step is about 100: limit it, so one step zooms about 1.6 times
+const LINE_HEIGHT_PX = 16, KEY_ZOOM = 1.25;
+function zoomAt(mx, my, factor){
+  const z0 = S.view.z, z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z0 * factor));
   S.view.x = mx - (mx - S.view.x) * z / z0; S.view.y = my - (my - S.view.y) * z / z0; S.view.z = z;
   applyView();
+}
+let gestureZ = null;
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  if (e.ctrlKey || e.metaKey) {
+    if (gestureZ !== null) return;           // Safari reports the pinch as gesture events too
+    const d = Math.max(-WHEEL_DELTA_MAX, Math.min(WHEEL_DELTA_MAX, e.deltaY));
+    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-d * PINCH_RATE));
+    return;
+  }
+  const unit = e.deltaMode === 1 ? LINE_HEIGHT_PX : e.deltaMode === 2 ? r.height : 1;
+  let dx = e.deltaX * unit, dy = e.deltaY * unit;
+  if (e.shiftKey && !dx) { dx = dy; dy = 0; }
+  S.view.x -= dx; S.view.y -= dy;
+  applyView();
 }, { passive: false });
+cv.addEventListener('gesturestart', e => { e.preventDefault(); gestureZ = S.view.z; });
+cv.addEventListener('gesturechange', e => {
+  e.preventDefault();
+  if (gestureZ === null || !(e.scale > 0)) return;
+  const r = cv.getBoundingClientRect();
+  zoomAt(e.clientX - r.left, e.clientY - r.top, gestureZ * e.scale / S.view.z);
+});
+cv.addEventListener('gestureend', e => { e.preventDefault(); gestureZ = null; });
 document.addEventListener('keydown', e => {
   const tag = (e.target && e.target.tagName) || '';
   const typing = /INPUT|TEXTAREA|SELECT/.test(tag);
@@ -1535,6 +1562,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'x' || e.key === 'X') { if (S.tool !== 'select' && S.tool !== 'wire') { S.ghost.mirror = !S.ghost.mirror; renderGhost(); } else mirrorSel(); return; }
   if (e.key === '/' && S.wire) { S.wire.hFirst = !S.wire.hFirst; renderOver(); return; }
+  if (e.key === '+' || e.key === '=' || e.key === '-') { const r = cv.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, e.key === '-' ? 1 / KEY_ZOOM : KEY_ZOOM); return; }
   const step = 40;
   if (e.key.startsWith('Arrow')) { e.preventDefault(); if (e.key === 'ArrowLeft') S.view.x += step; if (e.key === 'ArrowRight') S.view.x -= step; if (e.key === 'ArrowUp') S.view.y += step; if (e.key === 'ArrowDown') S.view.y -= step; applyView(); return; }
   if (e.key === 'Escape') { if (S.wire) { S.wire = null; renderOver(); return; } S.hl = null; S.sel.clear(); S.lit = null; setTool('select'); render(); return; }
@@ -2379,7 +2407,7 @@ mq.addEventListener ? mq.addEventListener('change', narrow) : null; narrow();
 window.addEventListener('beforeunload', e => { if (dirtyKeys().length && S.mode === 'db') { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('resize', () => applyView());
 // For tests and for Claude in a browser: read-only access to the state.
-window.miniSpice = { version: VERSION, state: () => clone({ mode: S.mode, base: S.base, work: S.work, cur: S.cur, dirty: dirtyKeys(), conflicts: [...S.conflicts.keys()], sel: [...S.sel], path: S.path }),
+window.miniSpice = { version: VERSION, state: () => clone({ mode: S.mode, base: S.base, work: S.work, cur: S.cur, dirty: dirtyKeys(), conflicts: [...S.conflicts.keys()], sel: [...S.sel], path: S.path, view: S.view }),
   netlist: () => C.makeNetlist(S.work),
   setView: (x, y, z) => { S.view = { x, y, z }; applyView(); },
   toScreen: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + S.view.x + x * S.view.z * G, r.top + S.view.y + y * S.view.z * G]; } };

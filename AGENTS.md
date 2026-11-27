@@ -29,6 +29,7 @@ JavaScript (no build step), Python 3 standard library. Branch model: `main` plus
 - The page and `claude/netlist.py` must give the same netlist text. Change both in the same commit. Run `tests/test_netlist.py`.
 - Write all data from the database with `textContent` or attributes, never as HTML.
 - Do not change the netlist output without a new algorithm number (spec section 5) and new expected files.
+- After a change of the page, run `python3 tests/make_screenshots.py` and examine the pictures before you commit them.
 
 ## Deviations
-None.
+- `docs/screenshots/*.png` are generated binary files in the repository (GLOBAL_AGENTS section 6). Reason: the owner wants screenshots in the README. Keep each file under 250 KB.

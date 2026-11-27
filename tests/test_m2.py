@@ -34,6 +34,14 @@ async def review(pg, cid):
     await pg.wait_for_timeout(400)
 
 
+async def undo_cs(pg, cid):
+    await open_activity(pg)
+    await review(pg, cid)
+    await pg.locator('#mdB button:has-text("Undo this changeset")').click()
+    await pg.locator('#mdB button:has-text("Undo")').first.click()
+    await pg.wait_for_timeout(600)
+
+
 async def close_md(pg):
     await pg.keyboard.press('Escape')
     await pg.wait_for_timeout(100)
@@ -207,7 +215,92 @@ async def main():
         await pg.locator('#mdB button:has-text("Undo this changeset")').click()
         await pg.locator('#mdB button:has-text("Undo")').first.click()
         await pg.wait_for_timeout(500)
-        check('undo of a delete skips a name that is in use', not await pg.evaluate("__get('sheets/s_tmp')") and 'is used by another' in await pg.locator('#mdB').inner_text())
+        check('undo is refused before any write if two sheets would get one name', not await pg.evaluate("__get('sheets/s_tmp')") and 'the name TMP' in await pg.locator('#mdB').inner_text()
+              and (await pg.evaluate("__get('changesets/cs7')"))['state'] == 'applied')
+        await close_md(pg)
+
+        # ---------- rename and new record with the old name: undo restores both ----------
+        await pg.evaluate("__ccreate('models/m_qa', { name: 'QA', kind: 'model', text: '.model QA D(IS=1n)', license: 'MIT' })")
+        await pg.evaluate("__cw('models/m_qa', r => { r.name = 'QOLD'; r.text = '.model QOLD D(IS=1n)'; }, 'cs12')")
+        await pg.evaluate("__ccreate('models/m_qa2', { name: 'QA', kind: 'model', text: '.model QA D(IS=2n)', license: 'MIT', changeset: 'cs12' })")
+        await pg.evaluate("__cs('cs12', { n: 12, summary: 'Swap', units: [{ unit: 'models/m_qa', op: 'edit', baseRev: 1, newRev: 2 }, { unit: 'models/m_qa2', op: 'create', baseRev: 0, newRev: 1 }] })")
+        await pg.wait_for_timeout(300)
+        await undo_cs(pg, 'cs12')
+        qa = await pg.evaluate("__get('models/m_qa')")
+        check('undo of a rename with a new record of the old name restores both', qa['name'] == 'QA' and not await pg.evaluate("__get('models/m_qa2')")
+              and (await pg.evaluate("__get('changesets/cs12')"))['state'] == 'undone', qa)
+        await close_md(pg)
+
+        # ---------- partial success, then a second try ----------
+        ba, bm = (await pg.evaluate("__get('sheets/s_amp')"))['rev'], (await pg.evaluate("__get('sheets/s_main')"))['rev']
+        na = await pg.evaluate("__cw('sheets/s_amp', r => { r.parts.find(p => p.ref === 'R1').value = '18k'; }, 'cs13')")
+        nm = await pg.evaluate("__cw('sheets/s_main', r => { r.parts.find(p => p.ref === 'R3').value = '18k'; }, 'cs13')")
+        await pg.evaluate(f"__cs('cs13', {{ n: 13, summary: 'Two', units: [{{ unit: 'sheets/s_amp', op: 'edit', baseRev: {ba}, newRev: {na} }}, {{ unit: 'sheets/s_main', op: 'edit', baseRev: {bm}, newRev: {nm} }}] }})")
+        await pg.wait_for_timeout(300)
+        await pg.evaluate("window.__failWrite = p => p === 'sheets/s_amp'")
+        await undo_cs(pg, 'cs13')
+        await pg.evaluate("window.__failWrite = null")
+        cs13 = await pg.evaluate("__get('changesets/cs13')")
+        check('partial success keeps the state applied and records the try', cs13['state'] == 'applied' and 'undoTriedAt' in cs13 and 'partly undone' in await pg.locator('#mdT').inner_text(), cs13)
+        await close_md(pg)
+        await undo_cs(pg, 'cs13')
+        amp, mn = await pg.evaluate("__get('sheets/s_amp')"), await pg.evaluate("__get('sheets/s_main')")
+        check('a second try finishes the undo without a second write of the done record',
+              (await pg.evaluate("__get('changesets/cs13')"))['state'] == 'undone' and mn['rev'] == nm + 1 and amp['rev'] == na + 1
+              and [q for q in amp['parts'] if q['ref'] == 'R1'][0]['value'] != '18k', (amp['rev'], mn['rev']))
+        await close_md(pg)
+
+        # ---------- the changeset record cannot be written ----------
+        b14 = (await pg.evaluate("__get('sheets/s_amp')"))['rev']
+        n14 = await pg.evaluate("__cw('sheets/s_amp', r => { r.parts.find(p => p.ref === 'R1').value = '27k'; }, 'cs14')")
+        await pg.evaluate(f"__cs('cs14', {{ n: 14, summary: 'R1', units: [{{ unit: 'sheets/s_amp', op: 'edit', baseRev: {b14}, newRev: {n14} }}] }})")
+        await pg.wait_for_timeout(300)
+        await pg.evaluate("window.__failWrite = p => p === 'changesets/cs14'")
+        await undo_cs(pg, 'cs14')
+        await pg.evaluate("window.__failWrite = null")
+        check('records undone but state not saved: the dialog says so', 'state not saved' in await pg.locator('#mdT').inner_text()
+              and (await pg.evaluate("__get('changesets/cs14')"))['state'] == 'applied')
+        await close_md(pg)
+        r_before = (await pg.evaluate("__get('sheets/s_amp')"))['rev']
+        await undo_cs(pg, 'cs14')
+        check('a second try saves the state and writes no record again', (await pg.evaluate("__get('changesets/cs14')"))['state'] == 'undone'
+              and (await pg.evaluate("__get('sheets/s_amp')"))['rev'] == r_before)
+        await close_md(pg)
+
+        # ---------- entries with a gap are not merged: the edit of the user stays ----------
+        g0 = (await pg.evaluate("__get('sheets/s_main')"))['rev']
+        g1 = await pg.evaluate("__cw('sheets/s_main', r => { r.parts.find(p => p.ref === 'R3').value = '3k3'; }, 'cs15')")
+        g2 = await pg.evaluate("__cw('sheets/s_main', r => { r.labels.push({ name: 'USERNET', x: 40, y: 40, rot: 0 }); })")
+        g3 = await pg.evaluate("__cw('sheets/s_main', r => { r.parts.find(p => p.ref === 'R3').value = '6k8'; }, 'cs15')")
+        await pg.evaluate(f"""__cs('cs15', {{ n: 15, summary: 'Gap', units: [{{ unit: 'sheets/s_main', op: 'edit', baseRev: {g0}, newRev: {g1} }},
+            {{ unit: 'sheets/s_main', op: 'edit', baseRev: {g2}, newRev: {g3} }}] }})""")
+        await pg.wait_for_timeout(300)
+        await undo_cs(pg, 'cs15')
+        mn = await pg.evaluate("__get('sheets/s_main')")
+        check('undo across a gap keeps the edit of the user', any(l['name'] == 'USERNET' for l in mn['labels'])
+              and [q for q in mn['parts'] if q['ref'] == 'R3'][0]['value'] == '3k3' and 'changed later' in await pg.locator('#mdB').inner_text())
+        await close_md(pg)
+
+        # ---------- merge of create + edit and of edit + delete ----------
+        await pg.evaluate("__ccreate('sheets/s_new', { schema: 1, name: 'NEW', parts: [], changeset: 'cs16' })")
+        await pg.evaluate("__cw('sheets/s_new', r => { r.parts.push({ ref: 'R1', type: 'R', x: 0, y: 0, value: '1k' }); }, 'cs16')")
+        await pg.evaluate("__cs('cs16', { n: 16, summary: 'New', units: [{ unit: 'sheets/s_new', op: 'create', baseRev: 0, newRev: 1 }, { unit: 'sheets/s_new', op: 'edit', baseRev: 1, newRev: 2 }] })")
+        await pg.wait_for_timeout(300)
+        await open_activity(pg)
+        txt = await pg.locator('#alist .acard[data-cs="cs16"] .chips').inner_text()
+        check('create + edit show as one create', txt.strip() == 'create sheet NEW', txt)
+        await close_md(pg)
+        await undo_cs(pg, 'cs16')
+        check('undo of create + edit deletes the record', not await pg.evaluate("__get('sheets/s_new')"))
+        await close_md(pg)
+        await pg.evaluate("__ccreate('sheets/s_old', { schema: 1, name: 'OLD', parts: [{ ref: 'R1', type: 'R', x: 0, y: 0, value: '1k' }] })")
+        await pg.evaluate("__cw('sheets/s_old', r => { r.parts[0].value = '2k'; }, 'cs17')")
+        await pg.evaluate("__cdel('sheets/s_old')")
+        await pg.evaluate("__cs('cs17', { n: 17, summary: 'Old', units: [{ unit: 'sheets/s_old', op: 'edit', baseRev: 1, newRev: 2 }, { unit: 'sheets/s_old', op: 'delete', baseRev: 2 }] })")
+        await pg.wait_for_timeout(300)
+        await undo_cs(pg, 'cs17')
+        old = await pg.evaluate("__get('sheets/s_old')")
+        check('undo of edit + delete restores the first revision', old and old['parts'][0]['value'] == '1k' and old['rev'] == 3, old)
         await close_md(pg)
 
         # ---------- review compares the full model text ----------
@@ -289,6 +382,19 @@ async def main():
         await pg.keyboard.press('Control+z')
         await pg.wait_for_timeout(100)
         check('undo removes the restore', 'sheets/s_amp' not in (await T.state(pg))['dirty'])
+
+        # ---------- restore of a revision whose name is used now ----------
+        await pg.evaluate("__ccreate('sheets/s_ren', { schema: 1, name: 'REN', parts: [] })")
+        await pg.evaluate("__cw('sheets/s_ren', r => { r.name = 'RENX'; })")
+        await pg.evaluate("__ccreate('sheets/s_ren2', { schema: 1, name: 'REN', parts: [] })")
+        await pg.wait_for_timeout(300)
+        await pg.locator('#sheetList li[data-sid="s_ren"] [data-a="hist"]').click()
+        await pg.wait_for_timeout(400)
+        await pg.locator('#mdB [data-v="cmp:1"]').click()
+        await pg.wait_for_timeout(200)
+        await pg.locator('#mdB button:has-text("Restore this revision")').click()
+        await pg.wait_for_timeout(200)
+        check('restore of a revision with a name in use is refused', 'sheets/s_ren' not in (await T.state(pg))['dirty'] and 'is used by another' in await pg.locator('#toast').inner_text())
 
         # ---------- restore a deleted sheet ----------
         amp_rev = (await pg.evaluate("__get('sheets/s_amp')"))['rev']

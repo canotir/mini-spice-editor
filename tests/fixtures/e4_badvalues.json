@@ -1,0 +1,78 @@
+{
+ "project": {
+  "top": "s_t",
+  "analyses": [
+   {
+    "type": "ac",
+    "sweep": [
+     "dec"
+    ],
+    "points": "20",
+    "fstart": 1,
+    "fstop": 2
+   }
+  ],
+  "active": 0
+ },
+ "sheets": {
+  "s_t": {
+   "name": "T",
+   "parts": [
+    {
+     "ref": "R1",
+     "type": "R",
+     "x": 0,
+     "y": 0,
+     "rot": 0,
+     "value": "1e3k"
+    },
+    {
+     "ref": "V1",
+     "type": "V",
+     "x": 0,
+     "y": 10,
+     "rot": 0,
+     "value": "5\n.include /etc/passwd"
+    },
+    {
+     "ref": "Q1",
+     "type": "NPN",
+     "x": 0,
+     "y": 20,
+     "rot": 0,
+     "model": "MS_PNP"
+    },
+    {
+     "ref": "R1",
+     "type": "C",
+     "x": 9,
+     "y": 9,
+     "rot": 0,
+     "value": "1"
+    },
+    {
+     "ref": "X9",
+     "type": "constructor",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "ref": "R5",
+     "type": "R",
+     "x": 0.5,
+     "y": 0,
+     "value": "1"
+    },
+    {
+     "ref": "R6",
+     "type": "R",
+     "x": 0,
+     "y": 0,
+     "rot": true,
+     "value": "1"
+    }
+   ]
+  }
+ },
+ "models": {}
+}

@@ -1,0 +1,22 @@
+{
+ "project": {
+  "top": "s_a"
+ },
+ "sheets": {
+  "s_a": {
+   "name": "A",
+   "parts": []
+  },
+  "constructor": {
+   "name": "EVIL"
+  },
+  "S_Upper": {
+   "name": "U"
+  }
+ },
+ "models": {
+  "__proto__x": {
+   "name": "Z"
+  }
+ }
+}

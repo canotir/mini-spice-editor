@@ -1,0 +1,5 @@
+{
+ "ok": true,
+ "text": "* Transistor switch, LED and models\n* mini-spice netlist, algorithm 1\n* top sheet: MAIN\n\n* sheet MAIN\nD1 N1 N2 MS_LED\nM1 N3 GATE 0 0 MYFET\nM2 N4 GATE N5 N5 MS_PMOS\nQ1 N2 N6 0 MS_NPN\nR1 N7 N1 330\nRB N8 N6 10k\nV1 N7 0 DC 5\nV2 N6 0 DC 0\nXD2 N9 N10 D1N_GEN\nXU1 N11 N12 N13 MYAMP\n\n* user model D1N_GEN, license: CC0\n.subckt D1N_GEN A K\nD1 A K DX\n.model DX D(IS=1n)\n.ends D1N_GEN\n.model MS_LED D(IS=1e-20 N=2 RS=2)\n.model MS_NPN NPN(IS=1e-14 BF=100 VAF=100)\n.model MS_PMOS PMOS(LEVEL=1 VTO=-2 KP=0.5 LAMBDA=0.01)\n* user model MYAMP, license: MIT\n.SUBCKT MYAMP P N O\nE1 O 0 P N 1e6\n.ENDS\n* user model MYFET, license: MIT (own test data)\n* own test model\n.model MYFET NMOS(LEVEL=1 VTO=1.5\n+ KP=1)\n\n.dc V2 0 5 50m\n.end\n",
+ "errors": []
+}

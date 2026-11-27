@@ -1,0 +1,218 @@
+{
+ "project": {
+  "title": "Transistor switch, LED and models",
+  "top": "s_main",
+  "analyses": [
+   {
+    "type": "dc",
+    "source": "v2",
+    "start": "0",
+    "stop": "5",
+    "step": "50m"
+   }
+  ],
+  "active": 0,
+  "rev": 1
+ },
+ "sheets": {
+  "s_main": {
+   "name": "MAIN",
+   "rev": 1,
+   "parts": [
+    {
+     "ref": "V1",
+     "type": "V",
+     "x": 0,
+     "y": 0,
+     "rot": 0,
+     "value": "5"
+    },
+    {
+     "ref": "V2",
+     "type": "V",
+     "x": 20,
+     "y": 10,
+     "rot": 0,
+     "value": "0"
+    },
+    {
+     "ref": "R1",
+     "type": "R",
+     "x": 4,
+     "y": -2,
+     "rot": 0,
+     "value": "330"
+    },
+    {
+     "ref": "D1",
+     "type": "LED",
+     "x": 8,
+     "y": -2,
+     "rot": 0
+    },
+    {
+     "ref": "Q1",
+     "type": "NPN",
+     "x": 12,
+     "y": 6,
+     "rot": 0
+    },
+    {
+     "ref": "RB",
+     "type": "R",
+     "x": 8,
+     "y": 6,
+     "rot": 0,
+     "value": "10k"
+    },
+    {
+     "ref": "M1",
+     "type": "NMOS",
+     "x": 30,
+     "y": 6,
+     "rot": 0,
+     "model": "MYFET"
+    },
+    {
+     "ref": "M2",
+     "type": "PMOS",
+     "x": 30,
+     "y": -6,
+     "rot": 0
+    },
+    {
+     "ref": "D2",
+     "type": "D",
+     "x": 40,
+     "y": 0,
+     "rot": 0,
+     "model": "D1N_GEN"
+    },
+    {
+     "ref": "U1",
+     "type": "OPAMP",
+     "x": 50,
+     "y": 0,
+     "rot": 0,
+     "model": "MYAMP"
+    }
+   ],
+   "wires": [
+    {
+     "a": [
+      0,
+      -2
+     ],
+     "b": [
+      2,
+      -2
+     ]
+    },
+    {
+     "a": [
+      10,
+      -2
+     ],
+     "b": [
+      14,
+      -2
+     ]
+    },
+    {
+     "a": [
+      14,
+      -2
+     ],
+     "b": [
+      14,
+      4
+     ]
+    },
+    {
+     "a": [
+      6,
+      6
+     ],
+     "b": [
+      6,
+      6
+     ]
+    },
+    {
+     "a": [
+      20,
+      8
+     ],
+     "b": [
+      20,
+      6
+     ]
+    },
+    {
+     "a": [
+      20,
+      6
+     ],
+     "b": [
+      10,
+      6
+     ]
+    }
+   ],
+   "labels": [
+    {
+     "name": "GATE",
+     "x": 28,
+     "y": 6
+    },
+    {
+     "name": "GATE",
+     "x": 28,
+     "y": -6
+    }
+   ],
+   "grounds": [
+    {
+     "x": 0,
+     "y": 2
+    },
+    {
+     "x": 14,
+     "y": 8
+    },
+    {
+     "x": 20,
+     "y": 12
+    },
+    {
+     "x": 32,
+     "y": 8
+    }
+   ],
+   "ports": []
+  }
+ },
+ "models": {
+  "m_myfet": {
+   "name": "MYFET",
+   "kind": "model",
+   "text": "* own test model\n.model MYFET NMOS(LEVEL=1 VTO=1.5\n+ KP=1)",
+   "license": "MIT (own test data)",
+   "rev": 1
+  },
+  "m_d1n_gen": {
+   "name": "D1N_GEN",
+   "kind": "subckt",
+   "text": ".subckt D1N_GEN A K\nD1 A K DX\n.model DX D(IS=1n)\n.ends D1N_GEN",
+   "license": "CC0",
+   "rev": 2
+  },
+  "m_myamp": {
+   "name": "MYAMP",
+   "kind": "subckt",
+   "text": ".SUBCKT MYAMP P N O\nE1 O 0 P N 1e6\n.ENDS",
+   "license": "MIT",
+   "rev": 1
+  }
+ }
+}

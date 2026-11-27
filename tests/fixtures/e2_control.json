@@ -1,0 +1,28 @@
+{
+ "project": {
+  "top": "s_a"
+ },
+ "sheets": {
+  "s_a": {
+   "name": "A",
+   "parts": [
+    {
+     "ref": "D1",
+     "type": "D",
+     "x": 0,
+     "y": 0,
+     "rot": 0,
+     "model": "EVIL"
+    }
+   ]
+  }
+ },
+ "models": {
+  "m_evil": {
+   "name": "EVIL",
+   "kind": "subckt",
+   "text": ".subckt EVIL A K\n.control\nshell rm -rf /\n.endc\n.ends",
+   "license": "?"
+  }
+ }
+}

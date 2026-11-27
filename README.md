@@ -1,1 +1,73 @@
-# mini-spice-editor
+# mini-spice
+
+> This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
+
+mini-spice is a schematic editor in one HTML file. It runs as a claude.ai artifact with a project database. The page keeps a hierarchical schematic and a SPICE netlist in the database. Claude reads and edits both. mini-spice is a jelk package.
+
+Status: prototype 0.1.0 (milestone M1). The specification is the doc "mini-spice: specification v0.1".
+
+## Safety
+
+A simulation does not show that a real circuit is safe. The page shows a warning for sources above 50 V AC or 120 V DC and for mains net labels. The warning does not find all dangers. Work on mains voltage only if you are qualified.
+
+## Setup
+
+1. Ask Claude on claude.ai to publish `artifact/index.html` as a new artifact.
+2. Tell Claude to declare these capabilities for the artifact:
+
+   ```json
+   {"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}
+   ```
+
+3. Open the artifact. Select **Load the sample circuit** or **Start an empty project**.
+
+If the database is not available, the page starts in browser-only mode. The status bar then shows "Browser storage only".
+
+## Use
+
+| Key | Function |
+|---|---|
+| `Esc` | Select tool. Cancel a wire. |
+| `W` | Wire. Click to add points. Double-click or click on a pin to end. `/` changes the corner side. |
+| `R` `C` `L` `D` `Q` `M` `U` `V` `I` | Place a part. More parts are in the palette. |
+| `N` `G` `P` `B` | Net label, ground, port, sheet block |
+| `Space`, `X` | Turn, mirror |
+| `Delete` | Delete the selection |
+| `Ctrl+Z`, `Ctrl+Y` | Undo, redo (local edits of the sheet) |
+| `Ctrl+S` | Save |
+
+- Double-click a sheet block to open its sheet. The sheet path in the top bar goes back up.
+- Values accept SI prefixes: `4k7`, `10k`, `100n`, `2.2u`, `1M` (mega), `10m` (milli).
+- The side panel shows the live netlist and its problems.
+- **Export** gives the netlist (`.cir`), a BOM (`.csv`) and the sheet (`.svg`).
+
+## Netlist for Claude
+
+`claude/netlist.py` makes the same netlist text as the page:
+
+```sh
+python3 claude/netlist.py state.json > circuit.cir
+```
+
+`state.json` holds the records `{"project": …, "sheets": {…}, "models": {…}}` from the database.
+
+## Tests
+
+```sh
+python3 tests/test_netlist.py   # page core (Node.js) and netlist.py against the expected files
+python3 tests/test_page.py      # browser tests with a mock database (Playwright, Chrome)
+```
+
+Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 55 of 55 browser checks passed. Not tested: ngspice, LTspice, touch input, the real claude.ai database.
+
+## Files that are not present yet
+
+`skill/SKILL.md` and `claude/integration.md` come in milestone M6. `jelk.json` refers to them already.
+
+## License
+
+MIT. See `LICENSE` and `NOTICE.md`.
+
+## AI disclosure
+
+Claude (Anthropic) wrote the specification, the code and the tests of this version with the owner. All AI output is a draft. Examine it before use. Commits with AI support have the trailer `Assisted-by: Claude (Anthropic)`.

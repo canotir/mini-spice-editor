@@ -1,0 +1,5 @@
+{
+ "ok": true,
+ "text": "* Two RC stages and a buffer\n* mini-spice netlist, algorithm 1\n* top sheet: TOP\n\n.subckt BUF IN OUT\nXU1 IN OUT OUT MS_OPAMP\n.ends BUF\n\n.subckt RC IN OUT\nC1 OUT 0 100n\nR1 IN OUT 1k\n.ends RC\n\n* sheet TOP\nV1 N1 0 DC 0 AC 1\nX1 N1 N2 RC\nX2 N2 N3 RC\nX3 N3 OUT BUF\n\n.subckt MS_OPAMP INP INN OUT\nRIN INP INN 10Meg\nE1 OUT 0 INP INN 100k\n.ends MS_OPAMP\n\n.ac dec 20 10 1Meg\n.end\n",
+ "errors": []
+}

@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="jelk-package" content="mini-spice@0.1.0">
+<title>mini-spice</title>
+<!--
+  mini-spice 0.1.0: a single-file schematic editor. The schematic and a SPICE netlist are stored in this
+  artifact's project database, so Claude can read and edit them. Specification: "mini-spice: specification v0.1".
+  This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary,
+  revised by a human. Examine it before use.
+  License: MIT. The page uses no external code, fonts or images. All symbols are own drawings.
+-->
+<style>
+/* VOICE: a quiet, dense work tool; the circuit is the loudest thing on screen.
+   COLOUR and TYPE: neutral greys, one blue accent, red only for danger; system UI font, system monospace. */
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --line:#d9dde3; --text:#1d232b; --muted:#68717d; --accent:#2f6fde; --accent-soft:#e6eefc;
+  --wire:#1f7a4d; --part:#1d232b; --sel:#2f6fde; --grid:#c3c9d2; --danger:#b3261e; --danger-soft:#fdecea; --warn:#8a5a00; --warn-soft:#fff4dc;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#15181d; --panel:#1d2128; --line:#323844; --text:#e3e7ee; --muted:#9aa3b0; --accent:#6f9ff5; --accent-soft:#243656;
+    --wire:#5cc48f; --part:#e3e7ee; --sel:#6f9ff5; --grid:#3a414d; --danger:#ff8a80; --danger-soft:#3b1d1b; --warn:#f0c060; --warn-soft:#3a3018; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--danger)}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 6px;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+#shell{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;height:100%}
+header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header .brand{font-weight:650;letter-spacing:.2px}
+header #title{width:220px}
+#crumbs{display:flex;gap:4px;align-items:center;color:var(--muted);overflow:hidden;white-space:nowrap}
+#crumbs button{border:0;padding:2px 4px;background:none;color:var(--accent)}
+#crumbs b{color:var(--text)}
+header .sp{flex:1}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:5px;vertical-align:middle}
+.bar{display:flex;gap:10px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line)}
+.bar[hidden]{display:none}
+#banner{background:var(--danger-soft);color:var(--danger);font-weight:600}
+#conflict{background:var(--warn-soft);color:var(--warn)}
+main{display:grid;grid-template-columns:62px 1fr 330px;min-height:0}
+#palette{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:6px 4px;display:flex;flex-direction:column;gap:3px}
+#palette button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0;border-color:transparent;font-size:10.5px;color:var(--muted)}
+#palette button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--text)}
+#palette svg{width:34px;height:22px}
+#palette hr{border:0;border-top:1px solid var(--line);margin:3px 4px;width:calc(100% - 8px)}
+#stage{position:relative;overflow:hidden;min-height:0;background:var(--bg)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#cv .sym{fill:none;stroke:var(--part);stroke-width:.14;stroke-linecap:round;stroke-linejoin:round}
+#cv .sym .fill{fill:var(--part)}
+#cv .wire{stroke:var(--wire);stroke-width:.16;stroke-linecap:round;fill:none}
+#cv .hit{stroke:transparent;stroke-width:1;fill:none}
+#cv .hitbox{fill:transparent;stroke:none}
+#cv .junc{fill:var(--wire)}
+#cv text{fill:var(--part);font-size:1.1px;font-family:system-ui,sans-serif;stroke:none}
+#cv text.val{fill:var(--muted)}
+#cv text.lab{fill:var(--wire);font-weight:600}
+#cv .sel .sym,#cv .sel.wire,#cv .sel .wire{stroke:var(--sel)}
+#cv .sel text{fill:var(--sel)}
+#cv .selbg{fill:var(--accent-soft);opacity:.55}
+#cv .ghost{opacity:.55}
+#cv .pin{fill:var(--panel);stroke:var(--muted);stroke-width:.08}
+#cv .netlit{stroke:var(--sel);stroke-width:.3;opacity:.35}
+#cv .box{fill:var(--accent-soft);fill-opacity:.4;stroke:var(--accent);stroke-width:.06;stroke-dasharray:.3 .2}
+#cv .block{fill:var(--panel);stroke:var(--part);stroke-width:.14}
+#layerGhost,#layerOver,#layerLit{pointer-events:none}
+#cv .preview{stroke:var(--sel);stroke-width:.14;stroke-dasharray:.4 .25;fill:none}
+#empty[hidden]{display:none}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);pointer-events:none;text-align:center;padding:20px}
+#side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow:auto}
+#side section{border-bottom:1px solid var(--line);padding:8px 10px}
+#side h3{margin:0 0 6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+#side h3 .sp{flex:1}
+.row{display:grid;grid-template-columns:86px 1fr;gap:6px;align-items:center;margin:4px 0}
+.row label{color:var(--muted)}
+.hint{color:var(--muted);font-size:12px}
+.hint.err{color:var(--danger)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#sheetList{list-style:none;margin:0;padding:0}
+#sheetList li{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:5px;cursor:pointer}
+#sheetList li.on{background:var(--accent-soft)}
+#sheetList li .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
+#sheetList li .tag{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:0 6px}
+#netSec{flex:1;display:flex;flex-direction:column;min-height:220px}
+#netText{flex:1;margin:0;font:11.5px/1.45 var(--mono);white-space:pre;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:120px}
+#problems{list-style:none;margin:6px 0 0;padding:0;max-height:140px;overflow:auto}
+#problems li{padding:2px 0 2px 16px;position:relative;font-size:12px}
+#problems li::before{content:"";position:absolute;left:3px;top:8px;width:7px;height:7px;border-radius:50%}
+#problems li.e{color:var(--danger)} #problems li.e::before{background:var(--danger)}
+#problems li.w{color:var(--warn)} #problems li.w::before{background:var(--warn)}
+footer{display:flex;gap:14px;align-items:center;padding:3px 10px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden}
+footer .sp{flex:1}
+footer .ok{color:var(--wire)} footer .bad{color:var(--danger)}
+#md{position:fixed;inset:0;background:rgba(10,14,20,.42);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+#md[hidden]{display:none}
+#md .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#md h2{margin:0 0 10px;font-size:15px}
+#md textarea{width:100%;min-height:200px;font:12px/1.45 var(--mono)}
+#md table{border-collapse:collapse;width:100%;margin:6px 0}
+#md td,#md th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+#toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:var(--text);color:var(--panel);padding:7px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:80vw}
+#toast.on{opacity:.95}
+#toast.err{background:var(--danger);color:#fff}
+@media (max-width:900px){ main{grid-template-columns:54px 1fr} #side{display:none} body.side #side{display:flex;position:fixed;right:0;top:0;bottom:0;width:min(330px,90vw);z-index:15} }
+</style>
+</head>
+<body>
+<div id="shell">
+  <header>
+    <span class="brand">mini-spice</span>
+    <input id="title" aria-label="Project title" maxlength="80" placeholder="Project title">
+    <nav id="crumbs" aria-label="Sheet path"></nav>
+    <span class="sp"></span>
+    <button id="btnUndo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="btnRedo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="btnAna" title="Analyses">Analysis</button>
+    <button id="btnModels" title="User models">Models</button>
+    <button id="btnExport" title="Export the netlist, a BOM or the sheet">Export</button>
+    <button id="btnSide" title="Show the side panel" hidden>Panel</button>
+    <button id="btnSave" class="primary" title="Save (Ctrl+S)">Save</button>
+  </header>
+  <div id="banner" class="bar" role="alert" hidden></div>
+  <div id="conflict" class="bar" hidden><span id="conflictText"></span><span class="sp" style="flex:1"></span>
+    <button id="btnTheirs">Load theirs</button><button id="btnMine">Keep mine</button></div>
+  <main>
+    <nav id="palette" aria-label="Tools"></nav>
+    <section id="stage">
+      <svg id="cv" xmlns="http://www.w3.org/2000/svg" aria-label="Schematic">
+        <defs>
+          <pattern id="gridFine" width="1" height="1" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r=".06" fill="var(--grid)"/></pattern>
+          <pattern id="gridCoarse" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r=".14" fill="var(--grid)"/></pattern>
+        </defs>
+        <g id="world"><rect id="gridRect" x="-10000" y="-10000" width="20000" height="20000" fill="url(#gridFine)"/>
+          <g id="layerLit"></g><g id="layerItems"></g><g id="layerOver"></g><g id="layerGhost" class="ghost"></g></g>
+      </svg>
+      <div id="empty" hidden></div>
+    </section>
+    <aside id="side">
+      <section id="inspSec"><h3>Inspector</h3><div id="insp"></div></section>
+      <section id="sheetSec"><h3>Sheets<span class="sp"></span><button id="btnNewSheet" title="New sheet">New</button></h3><ul id="sheetList"></ul></section>
+      <section id="netSec"><h3>Netlist<span class="sp"></span><span id="netState" class="hint"></span><button id="btnCopyNet" title="Copy the netlist">Copy</button></h3>
+        <pre id="netText" tabindex="0" aria-label="Netlist of the edited circuit"></pre><ul id="problems"></ul></section>
+    </aside>
+  </main>
+  <footer><span id="stMode"></span><span id="stDirty"></span><span id="stNet"></span><span class="sp"></span><span id="stPos"></span><span id="stZoom"></span></footer>
+</div>
+<div id="md" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mdT"><h2 id="mdT"></h2><div id="mdB"></div></div></div>
+<div id="toast" role="status"></div>
+<script id="ms-core">
+/* ---------- mini-spice core: netlist algorithm 1, values, models, safety, BOM ----------
+   Pure functions without DOM access. The page uses them, and tests run them in Node.
+   claude/netlist.py implements the same algorithm. Keep both equal (spec section 5). */
+const MSCore = (() => {
+  'use strict';
+  const ALGO = 1;
+  const COORD_MAX = 10000;
+  const MAX_TEXT_CHARS = 200000;
+  const MAX_MODEL_CHARS = 50000;
+  const MAX_SHEETS = 64;
+  const MAX_DEPTH = 8;
+  // Pins are in netlist order: [name, dx, dy] in grid units (spec 4.2).
+  const dict = o => Object.assign(Object.create(null), o);   // no prototype keys such as "constructor"
+  const TYPES = dict({
+    R: { letter: 'R', prefix: 'R', pins: [['1', -2, 0], ['2', 2, 0]], value: 'num', unit: 'Ω' },
+    C: { letter: 'C', prefix: 'C', pins: [['1', -2, 0], ['2', 2, 0]], value: 'num', unit: 'F' },
+    L: { letter: 'L', prefix: 'L', pins: [['1', -2, 0], ['2', 2, 0]], value: 'num', unit: 'H' },
+    D: { letter: 'D', prefix: 'D', pins: [['A', -2, 0], ['K', 2, 0]], model: 'MS_D', mtypes: ['D'] },
+    LED: { letter: 'D', prefix: 'D', pins: [['A', -2, 0], ['K', 2, 0]], model: 'MS_LED', mtypes: ['D'] },
+    NPN: { letter: 'Q', prefix: 'Q', pins: [['C', 2, -2], ['B', -2, 0], ['E', 2, 2]], model: 'MS_NPN', mtypes: ['NPN'] },
+    PNP: { letter: 'Q', prefix: 'Q', pins: [['C', 2, 2], ['B', -2, 0], ['E', 2, -2]], model: 'MS_PNP', mtypes: ['PNP'] },
+    NMOS: { letter: 'M', prefix: 'M', pins: [['D', 2, -2], ['G', -2, 0], ['S', 2, 2]], model: 'MS_NMOS', mtypes: ['NMOS'], bulk: true },
+    PMOS: { letter: 'M', prefix: 'M', pins: [['D', 2, 2], ['G', -2, 0], ['S', 2, -2]], model: 'MS_PMOS', mtypes: ['PMOS'], bulk: true },
+    OPAMP: { letter: 'X', prefix: 'U', pins: [['INP', -4, -2], ['INN', -4, 2], ['OUT', 4, 0]], model: 'MS_OPAMP', mtypes: [] },
+    V: { letter: 'V', prefix: 'V', pins: [['P', 0, -2], ['N', 0, 2]], value: 'spec', unit: 'V' },
+    I: { letter: 'I', prefix: 'I', pins: [['P', 0, -2], ['N', 0, 2]], value: 'spec', unit: 'A' },
+    SHEET: { letter: 'X', prefix: 'X' },
+  });
+  // Own generic models, MIT. Round textbook values, not data of a real part (spec section 6).
+  const BUILTIN = dict({
+    MS_D: { kind: 'model', mtype: 'D', text: '.model MS_D D(IS=1e-14 N=1 RS=0.1 CJO=2p)' },
+    MS_LED: { kind: 'model', mtype: 'D', text: '.model MS_LED D(IS=1e-20 N=2 RS=2)' },
+    MS_NPN: { kind: 'model', mtype: 'NPN', text: '.model MS_NPN NPN(IS=1e-14 BF=100 VAF=100)' },
+    MS_PNP: { kind: 'model', mtype: 'PNP', text: '.model MS_PNP PNP(IS=1e-14 BF=100 VAF=100)' },
+    MS_NMOS: { kind: 'model', mtype: 'NMOS', text: '.model MS_NMOS NMOS(LEVEL=1 VTO=2 KP=0.5 LAMBDA=0.01)' },
+    MS_PMOS: { kind: 'model', mtype: 'PMOS', text: '.model MS_PMOS PMOS(LEVEL=1 VTO=-2 KP=0.5 LAMBDA=0.01)' },
+    MS_OPAMP: { kind: 'subckt', nodes: 3, text: '.subckt MS_OPAMP INP INN OUT\nRIN INP INN 10Meg\nE1 OUT 0 INP INN 100k\n.ends MS_OPAMP' },
+  });
+  const RE_SID = /^s_[a-z0-9_]{1,32}$/, RE_MID = /^m_[a-z0-9_]{1,32}$/;
+  const RE_SHEET = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+  const RE_REF = /^[A-Za-z][A-Za-z0-9_]{0,15}$/;
+  const RE_NET = /^(?:[A-Za-z_][A-Za-z0-9_]{0,31}|0)$/;
+  const isGroundName = n => { const u = n.toUpperCase(); return u === '0' || u === 'GND'; };
+  const validSheetName = n => typeof n === 'string' && RE_SHEET.test(n) && !/^MS_/i.test(n);
+  const validRef = n => typeof n === 'string' && RE_REF.test(n);
+  const validNet = n => typeof n === 'string' && RE_NET.test(n);
+  const isInt = v => Number.isInteger(v) && Math.abs(v) <= COORD_MAX;
+  // A part with a known type, a correct ref and a correct position. Only these parts have pins.
+  const geomOk = p => !!p && typeof p.type === 'string' && !!TYPES[p.type] && validRef(p.ref) && isInt(p.x) && isInt(p.y)
+    && (p.rot === undefined || [0, 1, 2, 3].includes(p.rot)) && (p.mirror === undefined || typeof p.mirror === 'boolean');
+  // Copy the sheets and models with correct IDs into objects without prototype keys.
+  function cleanState(state, errors){
+    const st = state && typeof state === 'object' ? state : {};
+    const pick = (src, re, what) => {
+      const out = Object.create(null);
+      if (!src || typeof src !== 'object') return out;
+      for (const k of Object.keys(src)) {
+        const v = src[k];
+        if (!re.test(k) || !v || typeof v !== 'object') { if (errors) errors.push({ msg: 'the ' + what + ' ID "' + k.slice(0, 40) + '" is not correct' }); continue; }
+        out[k] = v;
+      }
+      return out;
+    };
+    const project = st.project && typeof st.project === 'object' ? st.project : {};
+    return { project, sheets: pick(st.sheets, RE_SID, 'sheet'), models: pick(st.models, RE_MID, 'model') };
+  }
+
+  /* ---------- values (spec 5.4) ---------- */
+  const PREFIX = { f: -15, p: -12, n: -9, u: -6, 'µ': -6, 'μ': -6, m: -3, k: 3, K: 3, M: 6, meg: 6, Meg: 6, MEG: 6, G: 9, T: 12 };
+  const RE_RKM = /^([0-9]+)(R|f|p|n|u|µ|μ|m|k|K|M|G|T)([0-9]+)$/;
+  const RE_VAL = /^([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+))([eE][+-]?[0-9]+)?(meg|Meg|MEG|f|p|n|u|µ|μ|m|k|K|M|G|T)?(Ω|ohm|Ohm|Hz|F|H|V|A|s)?$/;
+  function parseValue(t){
+    if (typeof t === 'number') return Number.isFinite(t) ? t : null;
+    if (typeof t !== 'string') return null;
+    const s = t.replace(/\s+/g, '');
+    if (!s || s.length > 40) return null;
+    let m = RE_RKM.exec(s);
+    if (m) { const e = m[2] === 'R' ? 0 : PREFIX[m[2]]; return finite(Number(m[1] + '.' + m[3] + 'e' + e)); }
+    m = RE_VAL.exec(s);
+    if (!m) return null;
+    if (m[2] && m[3]) return null;                 // an exponent together with a prefix is an error
+    if (m[3]) return finite(Number(m[1] + 'e' + PREFIX[m[3]]));
+    return finite(Number(m[1] + (m[2] || '')));
+  }
+  const finite = v => Number.isFinite(v) ? v : null;
+  // Shortest round-trip digits of a positive double: {d, E} with value = d[0].d[1..] × 10^E.
+  function sciDigits(a){
+    const s = String(a);
+    const [mant, ex] = s.split(/e/i);
+    const exp = ex ? parseInt(ex, 10) : 0;
+    const [ip, fp = ''] = mant.split('.');
+    const all = ip + fp;
+    const lz = all.length - all.replace(/^0+/, '').length;
+    const d = all.replace(/^0+/, '').replace(/0+$/, '') || '0';
+    return { d, E: ip.length - 1 - lz + exp };
+  }
+  function incDigits(s){
+    const a = s.split('');
+    let i = a.length - 1;
+    while (i >= 0) { if (a[i] === '9') { a[i] = '0'; i--; } else { a[i] = String.fromCharCode(a[i].charCodeAt(0) + 1); break; } }
+    return (i < 0 ? '1' : '') + a.join('');
+  }
+  const SUFFIX = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'u', '-3': 'm', '0': '', '3': 'k', '6': 'Meg', '9': 'G', '12': 'T' };
+  function formatValue(v){
+    if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+    if (v === 0) return '0';
+    const neg = v < 0;
+    let { d, E } = sciDigits(Math.abs(v));
+    if (d.length > 6) {
+      const up = d.charCodeAt(6) >= 53;           // '5'
+      let head = d.slice(0, 6);
+      if (up) { const inc = incDigits(head); if (inc.length > head.length) { E += 1; head = inc.slice(0, -1); } else head = inc; }
+      d = head.replace(/0+$/, '') || '0';
+    }
+    const e3 = Math.min(12, Math.max(-15, Math.floor(E / 3) * 3));
+    const ni = E - e3 + 1;
+    let m;
+    if (ni <= 0) m = '0.' + '0'.repeat(-ni) + d;
+    else if (d.length <= ni) m = d + '0'.repeat(ni - d.length);
+    else m = d.slice(0, ni) + '.' + d.slice(ni);
+    return (neg ? '-' : '') + m + SUFFIX[String(e3)];
+  }
+  // Canonical form of a value text, or null.
+  const normValue = t => { const v = parseValue(t); return v === null ? null : formatValue(v); };
+
+  /* ---------- source specs (spec 5.4) ---------- */
+  const FUNCS = { SIN: [3, 6], PULSE: [2, 7], EXP: [2, 6], PWL: [2, 400] };
+  // Returns {items:[{k, args:[numbers]}], text} or {error}.
+  function parseSpec(t){
+    if (typeof t !== 'string' || !t.trim()) return { error: 'the source has no value' };
+    if (t.length > 2000) return { error: 'the source value is too long' };
+    if (!/^[A-Za-z0-9 .,+\-()Ωµμ\t]*$/.test(t)) return { error: 'the source value has characters that are not allowed' };
+    const single = parseValue(t);
+    if (single !== null) return { items: [{ k: 'DC', args: [single] }], text: 'DC ' + formatValue(single) };
+    const toks = t.replace(/[(),]/g, m => ' ' + m + ' ').trim().split(/\s+/);
+    const items = [], seen = {};
+    let i = 0, fn = false;
+    const num = () => { const v = i < toks.length ? parseValue(toks[i]) : null; if (v === null) return null; i++; return v; };
+    while (i < toks.length) {
+      const k = toks[i].toUpperCase(); i++;
+      if (k === 'DC' || k === 'AC') {
+        if (seen[k]) return { error: 'the source has two ' + k + ' items' };
+        seen[k] = 1;
+        const a = num(); if (a === null) return { error: k + ' needs a number' };
+        const args = [a];
+        if (k === 'AC') { const save = i; const p = num(); if (p !== null) args.push(p); else i = save; }
+        items.push({ k, args });
+      } else if (FUNCS[k]) {
+        if (fn) return { error: 'the source has two functions' };
+        fn = true;
+        if (toks[i] !== '(') return { error: k + ' needs parentheses' };
+        i++;
+        const args = [];
+        while (i < toks.length && toks[i] !== ')') {
+          if (toks[i] === ',') { i++; continue; }
+          const v = num(); if (v === null) return { error: 'a value in ' + k + ' is not correct' };
+          args.push(v);
+        }
+        if (toks[i] !== ')') return { error: k + ' has no closing parenthesis' };
+        i++;
+        const [lo, hi] = FUNCS[k];
+        if (args.length < lo || args.length > hi || (k === 'PWL' && args.length % 2)) return { error: k + ' has the wrong number of values' };
+        items.push({ k, args });
+      } else return { error: 'unknown item "' + toks[i - 1].slice(0, 20) + '" in the source value' };
+    }
+    if (!items.length) return { error: 'the source has no value' };
+    const rank = it => it.k === 'DC' ? 0 : it.k === 'AC' ? 1 : 2;   // canonical order: DC, AC, function
+    items.sort((a, b) => rank(a) - rank(b));
+    const text = items.map(it => FUNCS[it.k] ? it.k + '(' + it.args.map(formatValue).join(' ') + ')' : it.k + ' ' + it.args.map(formatValue).join(' ')).join(' ');
+    return { items, text };
+  }
+
+  /* ---------- model text validation (spec 6.2) ---------- */
+  const ELEMENT_FIRST = 'RCLDQMJEGFHVIXBKSWT';
+  function validateModel(text, kind){
+    const errors = [];
+    const out = { ok: false, errors, name: null, mtype: null, nodes: null, text: '' };
+    if (typeof text !== 'string' || !text.trim()) { errors.push('the model text is empty'); return out; }
+    if (text.length > MAX_MODEL_CHARS) { errors.push('the model text is longer than 50,000 characters'); return out; }
+    if (!/^[\x20-\x7E\t\r\n]*$/.test(text)) { errors.push('the model text must be printable ASCII'); return out; }
+    if (kind !== 'model' && kind !== 'subckt') { errors.push('the kind must be "model" or "subckt"'); return out; }
+    const raw = text.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/[ \t]+$/, ''));
+    const logical = [];
+    for (const l of raw) {
+      const s = l.trim();
+      if (s.startsWith('+')) { if (!logical.length) { errors.push('a "+" line has no line before it'); return out; } logical[logical.length - 1] += ' ' + s.slice(1).trim(); }
+      else logical.push(s);
+    }
+    let models = 0, subs = 0, inSub = false, ended = false, first = true;
+    for (const s of logical) {
+      if (!s || s.startsWith('*')) continue;
+      const toks = s.split(/\s+/);
+      const w = toks[0].toLowerCase();
+      if (ended) { errors.push('text after .ends is not allowed'); break; }
+      if (w.startsWith('.')) {
+        if (w === '.model') {
+          if (kind === 'subckt' && !inSub) { errors.push('.model is only allowed inside the subcircuit'); break; }
+          const m = /^\.model\s+([^\s(]+)\s*([A-Za-z]+)/i.exec(s);
+          if (!m) { errors.push('a .model line is not correct'); break; }
+          models++;
+          if (kind === 'model') { out.name = m[1]; out.mtype = m[2].toUpperCase(); }
+        } else if (w === '.subckt') {
+          if (kind !== 'subckt') { errors.push('.subckt is not allowed in a model of kind "model"'); break; }
+          if (inSub || subs) { errors.push('only one subcircuit is allowed'); break; }
+          if (!first) { errors.push('.subckt must be the first line'); break; }
+          subs++; inSub = true;
+          out.name = toks[1] || null;
+          const nodes = [];
+          for (const x of toks.slice(2)) { if (x.includes('=') || /^params:/i.test(x)) break; nodes.push(x); }
+          out.nodes = nodes.length;
+        } else if (w === '.ends') {
+          if (!inSub) { errors.push('.ends has no .subckt'); break; }
+          inSub = false; ended = true;
+        } else if (w === '.param') {
+          if (!inSub) { errors.push('.param is only allowed inside the subcircuit'); break; }
+        } else { errors.push('the command ' + toks[0].slice(0, 20) + ' is not allowed'); break; }
+      } else {
+        if (!inSub) { errors.push(kind === 'model' ? 'only one .model line is allowed' : 'element lines are only allowed inside the subcircuit'); break; }
+        if (!ELEMENT_FIRST.includes(s[0].toUpperCase())) { errors.push('the element line "' + s.slice(0, 20) + '" is not allowed'); break; }
+      }
+      first = false;
+    }
+    if (!errors.length) {
+      if (kind === 'model' && models !== 1) errors.push('a model of kind "model" needs exactly one .model line');
+      if (kind === 'subckt' && (subs !== 1 || !ended)) errors.push('a subcircuit needs one .subckt line and one .ends line');
+      if (out.name && (!RE_SHEET.test(out.name) || /^MS_/i.test(out.name))) errors.push('the model name is not correct');
+    }
+    out.text = raw.join('\n').replace(/^\n+|\n+$/g, '');
+    out.ok = !errors.length;
+    return out;
+  }
+
+  /* ---------- geometry (spec 4.1, 4.4) ---------- */
+  function xform(dx, dy, rot, mirror){
+    if (mirror) dx = -dx;
+    for (let k = 0; k < ((rot | 0) & 3); k++) { const t = dx; dx = -dy; dy = t; }
+    return [dx + 0, dy + 0];
+  }
+  // Block pins in port order: [{name, dx, dy}] in local coordinates, and the block height.
+  function blockShape(child){
+    const ports = child && Array.isArray(child.ports) ? child.ports : [];
+    let nl = 0, nr = 0;
+    const pins = ports.map(p => {
+      const name = p && typeof p.name === 'string' ? p.name : '?';
+      if (p && p.dir === 'out') { nr++; return { name, dx: 8, dy: 2 * nr }; }
+      nl++; return { name, dx: 0, dy: 2 * nl };
+    });
+    return { pins, w: 8, h: 2 * Math.max(nl, nr, 1) + 2 };
+  }
+  // Absolute pins of a part: [{name, x, y}].
+  function partPins(part, sheets){
+    let local;
+    if (part.type === 'SHEET') local = blockShape(sheets && typeof part.sheet === 'string' ? sheets[part.sheet] : null).pins.map(p => [p.name, p.dx, p.dy]);
+    else local = TYPES[part.type] ? TYPES[part.type].pins : [];
+    return local.map(([name, dx, dy]) => { const [rx, ry] = xform(dx, dy, part.rot, part.mirror === true); return { name, x: part.x + rx, y: part.y + ry }; });
+  }
+  const onSeg = (px, py, a, b) => {
+    const cross = (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]);
+    if (cross !== 0) return false;
+    return px >= Math.min(a[0], b[0]) && px <= Math.max(a[0], b[0]) && py >= Math.min(a[1], b[1]) && py <= Math.max(a[1], b[1]);
+  };
+
+  /* ---------- ordering (spec 5.3) ---------- */
+  function natCmp(a, b){
+    const ra = a.toUpperCase().match(/[0-9]+|[^0-9]+/g) || [], rb = b.toUpperCase().match(/[0-9]+|[^0-9]+/g) || [];
+    for (let i = 0; i < Math.min(ra.length, rb.length); i++) {
+      const x = ra[i], y = rb[i];
+      const dx = /^[0-9]/.test(x), dy = /^[0-9]/.test(y);
+      if (dx && dy) {
+        const xs = x.replace(/^0+/, '') || '0', ys = y.replace(/^0+/, '') || '0';
+        if (xs.length !== ys.length) return xs.length - ys.length;
+        if (xs !== ys) return xs < ys ? -1 : 1;
+        if (x.length !== y.length) return x.length - y.length;
+      } else if (x !== y) return x < y ? -1 : 1;
+    }
+    return ra.length - rb.length;
+  }
+  const ordCmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+  /* ---------- one sheet: connectivity and net names (spec 5.1, 5.2) ---------- */
+  function sheetNets(sheet, sheets, isTop, err, warn, sname){
+    const parts = Array.isArray(sheet.parts) ? sheet.parts : [];
+    const wires = Array.isArray(sheet.wires) ? sheet.wires : [];
+    const labels = Array.isArray(sheet.labels) ? sheet.labels : [];
+    const grounds = Array.isArray(sheet.grounds) ? sheet.grounds : [];
+    const ports = Array.isArray(sheet.ports) ? sheet.ports : [];
+    const parent = new Map();
+    const find = k => { let r = k; while (parent.get(r) !== r) r = parent.get(r); let c = k; while (parent.get(c) !== r) { const n = parent.get(c); parent.set(c, r); c = n; } return r; };
+    const add = k => { if (!parent.has(k)) parent.set(k, k); return k; };
+    const union = (a, b) => { const x = find(add(a)), y = find(add(b)); if (x !== y) { if (x < y) parent.set(y, x); else parent.set(x, y); } };
+    const key = (x, y) => x + ',' + y;
+    const pts = [];                                  // all connection points [x, y]
+    const pinInfo = [];                              // per part: [{name, key}]
+    for (const p of parts) {
+      if (!geomOk(p)) { pinInfo.push([]); continue; }
+      const pins = partPins(p, sheets).map(q => { pts.push([q.x, q.y]); return { name: q.name, key: add(key(q.x, q.y)) }; });
+      pinInfo.push(pins);
+    }
+    const okWires = [];
+    for (const w of wires) {
+      if (!w || !Array.isArray(w.a) || !Array.isArray(w.b) || !isInt(w.a[0]) || !isInt(w.a[1]) || !isInt(w.b[0]) || !isInt(w.b[1])) { err('a wire has coordinates that are not correct'); continue; }
+      okWires.push(w); pts.push(w.a, w.b); union(key(w.a[0], w.a[1]), key(w.b[0], w.b[1]));
+    }
+    const pointOf = (o, what) => { if (!o || !isInt(o.x) || !isInt(o.y)) { err(what + ' has coordinates that are not correct'); return null; } pts.push([o.x, o.y]); return add(key(o.x, o.y)); };
+    const labelKeys = [], groundKeys = [], portKeys = [];
+    for (const l of labels) {
+      if (!l || !validNet(l.name)) { err('the net label "' + String(l && l.name).slice(0, 32) + '" is not a correct name'); continue; }
+      const k = pointOf(l, 'the net label ' + l.name); if (k) labelKeys.push({ name: l.name.toUpperCase(), key: k });
+    }
+    for (const g of grounds) { const k = pointOf(g, 'a ground symbol'); if (k) groundKeys.push(k); }
+    const portNames = new Set();
+    for (const p of ports) {
+      if (!p || !validNet(p.name) || isGroundName(p.name)) { err('the port "' + String(p && p.name).slice(0, 32) + '" is not a correct name'); continue; }
+      const u = p.name.toUpperCase();
+      if (portNames.has(u)) { err('the port ' + u + ' is on the sheet two times'); continue; }
+      portNames.add(u);
+      const k = pointOf(p, 'the port ' + u);
+      if (k) (isTop ? labelKeys : portKeys).push({ name: u, key: k });   // on the top sheet a port acts as a net label
+    }
+    if (isTop && portNames.size) warn('ports on the top sheet act as net labels');
+    for (const w of okWires) for (const [x, y] of pts) if (onSeg(x, y, w.a, w.b)) union(key(x, y), key(w.a[0], w.a[1]));
+    const GND = '#gnd';
+    add(GND);
+    for (const k of groundKeys) union(k, GND);
+    const byName = new Map();
+    for (const l of labelKeys) {
+      if (isGroundName(l.name)) union(l.key, GND);
+      else if (byName.has(l.name)) union(l.key, byName.get(l.name)); else byName.set(l.name, l.key);
+    }
+    // net information per root
+    const info = new Map();
+    const inf = k => { const r = find(k); if (!info.has(r)) info.set(r, { pins: 0, labels: new Set(), ports: [], gnd: false, name: null }); return info.get(r); };
+    inf(GND).gnd = true;
+    for (const pins of pinInfo) for (const q of pins) inf(q.key).pins++;
+    for (const l of labelKeys) if (!isGroundName(l.name)) inf(l.key).labels.add(l.name);
+    for (const p of portKeys) inf(p.key).ports.push(p.name);
+    const used = new Set([...labelKeys.map(l => l.name), ...portKeys.map(p => p.name)]);
+    for (const [, n] of info) {
+      if (n.gnd) { n.name = '0'; if (n.ports.length) err('the port ' + n.ports[0] + ' is connected to ground'); continue; }
+      if (n.ports.length > 1) { err('the ports ' + n.ports.slice().sort(ordCmp).join(' and ') + ' are connected'); n.name = n.ports.slice().sort(ordCmp)[0]; continue; }
+      if (n.ports.length === 1) { n.name = n.ports[0]; continue; }
+      if (n.labels.size) {
+        const names = [...n.labels].sort(ordCmp);
+        n.name = names[0];
+        if (names.length > 1) warn('a net has two or more names: ' + names.join(', ') + '. The netlist uses ' + names[0]);
+      }
+    }
+    for (const l of labelKeys) { const n = inf(l.key); if (!n.pins && !n.gnd) warn('the net label ' + l.name + ' touches no pin'); }
+    for (const p of portKeys) { const n = inf(p.key); if (!n.pins) warn('the port ' + p.name + ' touches no pin'); }
+    return { find, info, pinInfo, used, sname };
+  }
+
+  /* ---------- the netlist (spec 5) ---------- */
+  const asciiLine = (s, max) => (typeof s === 'string' ? s : '').replace(/[^\x20-\x7E]/gu, '?').slice(0, max).trim();
+  // Names of sheets and user models, and the model resolver (spec 3.4, 6).
+  function resolver(sheets, models, errors){
+    const nameOwner = new Map();
+    for (const sid of Object.keys(sheets).sort(ordCmp)) {
+      const s = sheets[sid];
+      if (!s || !validSheetName(s.name)) { errors.push({ sheet: sid, msg: 'the sheet name "' + String(s && s.name).slice(0, 32) + '" is not correct' }); continue; }
+      const u = s.name.toUpperCase();
+      if (nameOwner.has(u)) errors.push({ sheet: sid, msg: 'the name ' + u + ' is used two times' }); else nameOwner.set(u, 'sheet');
+    }
+    const userModels = new Map();
+    for (const mid of Object.keys(models).sort(ordCmp)) {
+      const m = models[mid];
+      if (!m || typeof m.name !== 'string') { errors.push({ model: mid, msg: 'a model record has no name' }); continue; }
+      const v = validateModel(m.text, m.kind);
+      const u = m.name.toUpperCase();
+      if (!v.ok) { userModels.set(u, { bad: v.errors[0] }); continue; }
+      if (!v.name || v.name.toUpperCase() !== u) { userModels.set(u, { bad: 'the name in the text is not ' + u }); continue; }
+      if (nameOwner.has(u) || BUILTIN[u]) { errors.push({ model: mid, msg: 'the name ' + u + ' is used two times' }); continue; }
+      nameOwner.set(u, 'model');
+      userModels.set(u, { name: u, kind: m.kind, mtype: v.mtype, nodes: v.nodes, text: v.text, license: m.license });
+    }
+    return n => {
+      const u = String(n).toUpperCase();
+      if (BUILTIN[u]) return { name: u, builtin: true, ...BUILTIN[u] };
+      return userModels.has(u) ? userModels.get(u) : null;
+    };
+  }
+  // One sheet: elements in order, nets with names (spec 5.1 to 5.3).
+  function analyzeSheet(sid, sheets, isTop, resolve, err, warn){
+    const s = sheets[sid];
+    const parts = Array.isArray(s.parts) ? s.parts : [];
+    const elems = [];
+    const names = new Set(), refs = new Set();
+    parts.forEach((p, idx) => {
+      if (!p || typeof p.type !== 'string' || !TYPES[p.type]) { err('a part has an unknown type "' + String(p && p.type).slice(0, 16) + '"'); return; }
+      if (!validRef(p.ref)) { err('the reference "' + String(p.ref).slice(0, 16) + '" is not correct'); return; }
+      if (!geomOk(p)) { err('the part ' + p.ref + ' has a position that is not correct'); return; }
+      if (refs.has(p.ref.toUpperCase())) { err('the reference ' + p.ref.toUpperCase() + ' is used two times'); return; }
+      refs.add(p.ref.toUpperCase());
+      let letter = TYPES[p.type].letter, model = null;
+      if (TYPES[p.type].model) {
+        if (p.model !== undefined && p.model !== null && p.model !== '' && typeof p.model !== 'string') { err('the part ' + p.ref + ' has a model name that is not correct'); return; }
+        model = resolve(p.model || TYPES[p.type].model);
+        if (!model) { err('the part ' + p.ref + ' uses the unknown model ' + String(p.model).slice(0, 32)); return; }
+        if (model.bad) { err('the model ' + String(p.model).toUpperCase() + ' is not correct: ' + model.bad); return; }
+        if (model.kind === 'subckt') letter = 'X';
+      }
+      const ref = p.ref.toUpperCase();
+      const ename = ref.startsWith(letter) ? ref : letter + ref;
+      if (names.has(ename)) { err('the element name ' + ename + ' is used two times'); return; }
+      names.add(ename);
+      elems.push({ p, idx, ename, model });
+    });
+    elems.sort((a, b) => natCmp(a.ename, b.ename) || ordCmp(a.ename, b.ename));
+    const nets = sheetNets(s, sheets, isTop, err, warn);
+    let k = 0;
+    const netName = key => {
+      const n = nets.info.get(nets.find(key));
+      if (!n.name) { do { k++; } while (nets.used.has('N' + k)); n.name = 'N' + k; }
+      return n.name;
+    };
+    for (const e of elems) for (const q of nets.pinInfo[e.idx]) netName(q.key);
+    return { s, elems, nets, netName };
+  }
+  function makeNetlist(state){
+    const errors = [], warnings = [];
+    const { project, sheets, models } = cleanState(state, errors);
+    const fail = () => ({ algo: ALGO, ok: false, text: '', errors, warnings });
+    const sheetIds = Object.keys(sheets).sort(ordCmp);
+    if (sheetIds.length > MAX_SHEETS) { errors.push({ msg: 'the project has more than 64 sheets' }); return fail(); }
+    const resolve = resolver(sheets, models, errors);
+    const top = project.top;
+    if (typeof top !== 'string' || !sheets[top]) { errors.push({ msg: 'the project has no top sheet' }); return fail(); }
+    if (errors.length) return fail();
+    // hierarchy: reachable sheets, cycles, depth
+    const reach = new Set();
+    const walk = (sid, path) => {
+      if (path.length > MAX_DEPTH) { errors.push({ sheet: sid, msg: 'the hierarchy has more than 8 levels' }); return; }
+      reach.add(sid);
+      for (const p of Array.isArray(sheets[sid].parts) ? sheets[sid].parts : []) {
+        if (!p || p.type !== 'SHEET') continue;
+        if (typeof p.sheet !== 'string' || !sheets[p.sheet]) { errors.push({ sheet: sid, ref: p.ref, msg: 'the block ' + p.ref + ' refers to a sheet that does not exist' }); continue; }
+        if (path.includes(p.sheet)) { errors.push({ sheet: sid, ref: p.ref, msg: 'the sheet ' + sheets[p.sheet].name + ' contains itself' }); continue; }
+        walk(p.sheet, path.concat(p.sheet));
+      }
+    };
+    walk(top, [top]);
+    if (errors.length) return fail();
+    for (const sid of sheetIds) if (!reach.has(sid)) warnings.push({ sheet: sid, msg: 'the sheet ' + sheets[sid].name + ' is not used' });
+    const usedModels = new Set();
+    const body = sid => {
+      const isTop = sid === top;
+      const err = msg => errors.push({ sheet: sid, msg }), warn = msg => warnings.push({ sheet: sid, msg });
+      const { s, elems, nets, netName } = analyzeSheet(sid, sheets, isTop, resolve, err, warn);
+      for (const e of elems) nets.pinInfo[e.idx].forEach(q => { const n = nets.info.get(nets.find(q.key)); if (n.pins === 1 && !n.gnd && !n.labels.size && !n.ports.length) warn('pin ' + e.p.ref + '.' + q.name + ' is not connected'); });
+      const lines = [];
+      for (const e of elems) {
+        const p = e.p, t = TYPES[p.type];
+        const nodes = nets.pinInfo[e.idx].map(q => netName(q.key));
+        if (p.type === 'SHEET') {
+          lines.push([e.ename, ...nodes, sheets[p.sheet].name.toUpperCase()].join(' '));
+        } else if (t.value === 'num') {
+          const v = normValue(p.value);
+          if (v === null) { err('the part ' + p.ref + ' has no correct value'); continue; }
+          lines.push([e.ename, ...nodes, v].join(' '));
+        } else if (t.value === 'spec') {
+          const sp = parseSpec(p.value);
+          if (sp.error) { err('the source ' + p.ref + ': ' + sp.error); continue; }
+          lines.push([e.ename, ...nodes, sp.text].join(' '));
+        } else {
+          const m = e.model;
+          if (m.kind === 'subckt') {
+            if (m.nodes !== nodes.length) { err('the subcircuit ' + m.name + ' needs ' + nodes.length + ' nodes for ' + p.ref); continue; }
+            lines.push([e.ename, ...nodes, m.name].join(' '));
+          } else {
+            if (!t.mtypes.includes(m.mtype)) { err('the model ' + m.name + ' is not a ' + (t.mtypes.join(' or ') || 'subcircuit') + ' model (' + p.ref + ')'); continue; }
+            lines.push([e.ename, ...nodes, ...(t.bulk ? [nodes[2]] : []), m.name].join(' '));
+          }
+          usedModels.add(m.name);
+        }
+      }
+      const ports = isTop ? [] : (Array.isArray(s.ports) ? s.ports : []).filter(p => p && validNet(p.name)).map(p => p.name.toUpperCase());
+      return { lines, sname: s.name.toUpperCase(), ports };
+    };
+    const topBody = body(top);
+    const subs = [...reach].filter(sid => sid !== top).map(body).sort((a, b) => ordCmp(a.sname, b.sname));
+    // analysis (spec 5.6)
+    let analysis = null;
+    const list = Array.isArray(project.analyses) ? project.analyses : [];
+    const act = project.active;
+    if (Number.isInteger(act) && act >= 0) {
+      const a = list[act];
+      const f = x => normValue(x);
+      if (!a || typeof a !== 'object') errors.push({ msg: 'the active analysis does not exist' });
+      else if (a.type === 'op') analysis = '.op';
+      else if (a.type === 'tran') {
+        const st = f(a.step), sp = f(a.stop), s0 = a.start === undefined || a.start === null || a.start === '' ? '0' : f(a.start);
+        if (!st || !sp || !s0) errors.push({ msg: 'the transient analysis has values that are not correct' });
+        else analysis = '.tran ' + st + ' ' + sp + (s0 !== '0' ? ' ' + s0 : '');
+      } else if (a.type === 'ac') {
+        const sw = typeof a.sweep === 'string' ? a.sweep.toLowerCase() : '', n = a.points, f1 = f(a.fstart), f2 = f(a.fstop);
+        if (!['dec', 'oct', 'lin'].includes(sw) || !Number.isInteger(n) || n < 1 || n > 100000 || !f1 || !f2) errors.push({ msg: 'the AC analysis has values that are not correct' });
+        else analysis = '.ac ' + sw + ' ' + n + ' ' + f1 + ' ' + f2;
+      } else if (a.type === 'dc') {
+        const src = typeof a.source === 'string' ? a.source.toUpperCase() : '', v1 = f(a.start), v2 = f(a.stop), dv = f(a.step);
+        const ok = /^[VI][A-Z0-9_]*$/.test(src) && topBody.lines.some(l => l.split(' ')[0] === src);
+        if (!ok || !v1 || !v2 || !dv) errors.push({ msg: 'the DC analysis has values that are not correct' });
+        else analysis = '.dc ' + src + ' ' + v1 + ' ' + v2 + ' ' + dv;
+      } else errors.push({ msg: 'the analysis type is not known' });
+    }
+    if (errors.length) return fail();
+    const blocks = [];
+    blocks.push(['* ' + (asciiLine(project.title, 80) || 'mini-spice circuit'), '* mini-spice netlist, algorithm 1', '* top sheet: ' + topBody.sname]);
+    for (const b of subs) blocks.push(['.subckt ' + [b.sname, ...b.ports].join(' '), ...b.lines, '.ends ' + b.sname]);
+    blocks.push(['* sheet ' + topBody.sname, ...topBody.lines]);
+    const ml = [];
+    for (const n of [...usedModels].sort(ordCmp)) {
+      const m = resolve(n);
+      if (!m.builtin) ml.push('* user model ' + m.name + ', license: ' + (asciiLine(m.license, 80) || 'not given'));
+      ml.push(m.text);
+    }
+    if (ml.length) blocks.push(ml);
+    blocks.push([...(analysis ? [analysis] : []), '.end']);
+    const text = blocks.map(b => b.join('\n')).join('\n\n') + '\n';
+    if (text.length > MAX_TEXT_CHARS) { errors.push({ msg: 'the netlist is longer than 200,000 characters' }); return fail(); }
+    return { algo: ALGO, ok: true, text, errors, warnings };
+  }
+  function sourcesOf(state){
+    const s = { project: +(state.project && state.project.rev) || 0, sheets: {}, models: {} };
+    for (const k of Object.keys(state.sheets || {}).sort(ordCmp)) s.sheets[k] = +(state.sheets[k] && state.sheets[k].rev) || 0;
+    for (const k of Object.keys(state.models || {}).sort(ordCmp)) s.models[k] = +(state.models[k] && state.models[k].rev) || 0;
+    return s;
+  }
+  // Compare two sources records. The key order does not matter (Claude can write them in another order).
+  const canonJSON = v => Array.isArray(v) ? '[' + v.map(canonJSON).join(',') + ']'
+    : v && typeof v === 'object' ? '{' + Object.keys(v).sort(ordCmp).map(k => JSON.stringify(k) + ':' + canonJSON(v[k])).join(',') + '}'
+    : JSON.stringify(v === undefined ? null : v);
+  const sameSources = (a, b) => !!a && !!b && canonJSON(a) === canonJSON(b);
+
+  /* ---------- the net name at a point, with the same names as the netlist ---------- */
+  function netAt(state0, sid, x, y){
+    const state = cleanState(state0), sheets = state.sheets;
+    if (!sheets[sid]) return null;
+    const quiet = () => {};
+    const resolve = resolver(sheets, state.models, []);
+    const { s, nets, netName } = analyzeSheet(sid, sheets, sid === (state.project && state.project.top), resolve, quiet, quiet);
+    let key = null;
+    for (const w of Array.isArray(s.wires) ? s.wires : []) if (w && Array.isArray(w.a) && Array.isArray(w.b) && onSeg(x, y, w.a, w.b)) { key = w.a[0] + ',' + w.a[1]; break; }
+    if (!key) key = x + ',' + y;
+    const root = nets.find(key);
+    const i = root === undefined ? null : nets.info.get(root);
+    if (!i) return null;
+    return i.pins || i.gnd ? netName(key) : i.name;
+  }
+
+  /* ---------- safety (spec 7.4) ---------- */
+  const MAINS_RE = /MAINS|230V|240V|110V|120V/i;
+  const DC_LIMIT_V = 120, AC_PEAK_LIMIT_V = 50 * Math.SQRT2;
+  function safety(state0){
+    const state = cleanState(state0);
+    const hits = [];
+    for (const sid of Object.keys(state.sheets || {}).sort(ordCmp)) {
+      const s = state.sheets[sid] || {};
+      for (const p of Array.isArray(s.parts) ? s.parts : []) {
+        if (!p || p.type !== 'V') continue;
+        const sp = parseSpec(p.value);
+        if (sp.error) continue;
+        for (const it of sp.items) {
+          const a = it.args.map(Math.abs);
+          if (it.k === 'DC' && a[0] > DC_LIMIT_V) hits.push(p.ref + ': DC ' + formatValue(it.args[0]) + ' V');
+          if (it.k === 'SIN' && (a[1] > AC_PEAK_LIMIT_V || a[0] > DC_LIMIT_V)) hits.push(p.ref + ': SIN amplitude ' + formatValue(it.args[1]) + ' V');
+          if ((it.k === 'PULSE' || it.k === 'EXP') && (a[0] > DC_LIMIT_V || a[1] > DC_LIMIT_V)) hits.push(p.ref + ': ' + it.k + ' level above 120 V');
+          if (it.k === 'PWL' && a.some((v, i) => i % 2 === 1 && v > DC_LIMIT_V)) hits.push(p.ref + ': PWL level above 120 V');
+        }
+      }
+      for (const l of Array.isArray(s.labels) ? s.labels : []) if (l && typeof l.name === 'string' && MAINS_RE.test(l.name)) hits.push('net label ' + l.name.slice(0, 32));
+    }
+    return hits;
+  }
+
+  /* ---------- BOM (spec 7.5) ---------- */
+  function bom(state0){
+    const state = cleanState(state0), sheets = state.sheets, top = state.project.top;
+    const rows = new Map();
+    const visit = (sid, prefix, depth) => {
+      const s = sheets[sid];
+      if (!s || depth > MAX_DEPTH) return;
+      for (const p of Array.isArray(s.parts) ? s.parts : []) {
+        if (!geomOk(p)) continue;
+        if (p.type === 'SHEET') { if (typeof p.sheet === 'string') visit(p.sheet, prefix + p.ref + '/', depth + 1); continue; }
+        const t = TYPES[p.type];
+        const value = t.value === 'num' ? (normValue(p.value) || String(p.value || '')) : t.value === 'spec' ? (parseSpec(p.value).text || String(p.value || '')) : '';
+        const model = t.model ? String(p.model || t.model).toUpperCase() : '';
+        const r = [p.type, value, model, String(p.mpn || '').slice(0, 64), String(p.footprint || '').slice(0, 64)];
+        const k = JSON.stringify(r);
+        if (!rows.has(k)) rows.set(k, { r, refs: [] });
+        rows.get(k).refs.push(prefix + p.ref);
+      }
+    };
+    if (typeof top === 'string' && sheets[top]) visit(top, '', 1);
+    const list = [...rows.values()].map(x => ({ ...x, refs: x.refs.sort(natCmp) }))
+      .sort((a, b) => ordCmp(a.r[0], b.r[0]) || natCmp(a.refs[0], b.refs[0]));
+    const cell = v => { let s = String(v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const out = [['Qty', 'References', 'Type', 'Value', 'Model', 'MPN', 'Footprint'].join(',')];
+    for (const x of list) out.push([x.refs.length, x.refs.join(' '), ...x.r].map(cell).join(','));
+    return out.join('\r\n') + '\r\n';
+  }
+
+  /* ---------- names for new items ---------- */
+  function nextRef(sheet, type){
+    const prefix = TYPES[type].prefix;
+    const used = new Set((sheet.parts || []).map(p => String(p && p.ref).toUpperCase()));
+    let n = 1;
+    while (used.has(prefix + n)) n++;
+    return prefix + n;
+  }
+
+  return { ALGO, TYPES, BUILTIN, parseValue, formatValue, normValue, parseSpec, validateModel, xform, blockShape, partPins,
+    natCmp, canonJSON, makeNetlist, sourcesOf, sameSources, netAt, safety, bom, nextRef, validSheetName, validRef, validNet, isGroundName, onSeg };
+})();
+if (typeof module !== 'undefined') module.exports = MSCore;
+</script>
+<script>
+'use strict';
+(() => {
+const C = MSCore;
+const VERSION = '0.1.0';
+const G = 10;                                   // px per grid unit at zoom 1
+const CONNECT_WAIT_MS = 3000, NET_DEBOUNCE_MS = 1500, MAX_SHEET_JSON_CHARS = 200000, HISTORY_KEEP = 5;
+const LOCAL_KEY = 'mini-spice:v1:local';
+const META = ['rev', 'by', 'at', 'changeset', 'byUser'];
+const SVGNS = 'http://www.w3.org/2000/svg';
+const $ = s => document.querySelector(s);
+const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
+const nowIso = () => new Date().toISOString();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Create an element. Text goes in with textContent only, never as HTML.
+function el(tag, attrs, parent, text){
+  const svg = ['svg', 'g', 'path', 'rect', 'circle', 'line', 'text', 'polygon', 'polyline', 'tspan', 'style'].includes(tag);
+  const e = svg ? document.createElementNS(SVGNS, tag) : document.createElement(tag);
+  if (attrs) for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null && attrs[k] !== false) e.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const strip = r => { const o = {}; for (const k of Object.keys(r || {})) if (!META.includes(k)) o[k] = r[k]; return o; };
+const contentKey = r => r ? C.canonJSON(strip(r)) : 'null';
+
+/* ---------- state ---------- */
+const S = {
+  mode: 'init', canWrite: true, uid: null, db: null, memOnly: false,
+  base: { project: null, sheets: {}, models: {} },    // records as saved
+  work: { project: null, sheets: {}, models: {} },    // working copies
+  conflicts: new Map(), netRec: null, loaded: { project: false, sheets: false, models: false }, started: false,
+  cur: null, path: [], tool: 'select', ghost: { rot: 0, mirror: false, sheet: null }, sel: new Set(), lit: null,
+  view: { x: 80, y: 60, z: 2.2 }, undo: {}, redo: {}, wire: null, drag: null, busy: 0, pointer: null,
+};
+const unitKeys = () => {
+  const ks = new Set();
+  if (S.base.project || S.work.project) ks.add('project');
+  for (const w of ['base', 'work']) { for (const k in S[w].sheets) ks.add('sheets/' + k); for (const k in S[w].models) ks.add('models/' + k); }
+  return [...ks];
+};
+function getUnit(w, key){ if (key === 'project') return S[w].project; const [c, id] = key.split('/'); return S[w][c][id] || null; }
+function setUnit(w, key, v){
+  if (key === 'project') { S[w].project = v; return; }
+  const [c, id] = key.split('/');
+  if (v) S[w][c][id] = v; else delete S[w][c][id];
+}
+const isDirty = key => contentKey(getUnit('base', key)) !== contentKey(getUnit('work', key));
+const dirtyKeys = () => unitKeys().filter(isDirty);
+const recPath = key => key === 'project' ? 'meta/project' : key;
+const histKey = key => key === 'project' ? 'project' : key.split('/')[1];
+const sheet = () => S.work.sheets[S.cur] || null;
+const editable = () => S.canWrite && S.mode !== 'offline' && S.mode !== 'init';
+
+/* ---------- messages ---------- */
+let toastT = 0, lastDown = null;
+function toast(msg, kind){ const t = $('#toast'); t.textContent = msg; t.className = 'on' + (kind === 'err' ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', kind === 'err' ? 5000 : 2600); }
+function reportErr(e){
+  const c = e && e.code;
+  toast(c === 'permission_denied' ? 'You cannot change this project. Only the owner can save.'
+    : c === 'too_large' ? 'A sheet is too large for the project (limit about 200,000 characters).'
+    : 'Could not save the change' + (c ? ' (' + c + ')' : '') + '. Try again.', 'err');
+}
+async function withRetry(fn){
+  for (let i = 0; ; i++) {
+    try { return await fn(); }
+    catch (e) { const c = e && e.code; if (i < 2 && (c === 'unavailable' || c === 'resource_exhausted')) { await sleep((c === 'resource_exhausted' ? 2000 : 400) + Math.random() * 800); continue; } throw e; }
+  }
+}
+async function busy(fn){ S.busy++; renderStatus(); try { return await fn(); } finally { S.busy--; renderStatus(); } }
+
+/* ---------- modal ---------- */
+function modal(title, build){
+  const md = $('#md'), b = $('#mdB');
+  $('#mdT').textContent = title; b.textContent = '';
+  md.hidden = false;
+  const close = () => { md.hidden = true; b.textContent = ''; };
+  build(b, close);
+  const f = b.querySelector('input,textarea,select,button.primary'); if (f) setTimeout(() => f.focus(), 0);
+  return close;
+}
+function confirmBox(title, text, okText, onOk, danger){
+  modal(title, (b, close) => {
+    el('p', null, b, text);
+    const r = el('div', { class: 'btns' }, b);
+    el('button', { class: danger ? 'danger' : 'primary' }, r, okText).onclick = () => { close(); onOk(); };
+    el('button', null, r, 'Cancel').onclick = close;
+  });
+}
+function promptBox(title, label, value, check, onOk){
+  modal(title, (b, close) => {
+    const row = el('div', { class: 'row' }, b); el('label', null, row, label);
+    const inp = el('input', { value: value || '' }, row);
+    const msg = el('div', { class: 'hint err' }, b);
+    const r = el('div', { class: 'btns' }, b);
+    const ok = () => { const v = inp.value.trim(); const e = check(v); if (e) { msg.textContent = e; return; } close(); onOk(v); };
+    el('button', { class: 'primary' }, r, 'OK').onclick = ok;
+    el('button', null, r, 'Cancel').onclick = close;
+    inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
+  });
+}
+$('#md').addEventListener('pointerdown', e => { if (e.target.id === 'md') { $('#md').hidden = true; $('#mdB').textContent = ''; } });
+
+/* ---------- symbols: own drawings, local coordinates in grid units ---------- */
+// Each entry: [tag, attributes]. Static constants only.
+const SYM = {
+  R: [['path', { d: 'M-2 0H-1.2M1.2 0H2' }], ['rect', { x: -1.2, y: -.45, width: 2.4, height: .9 }]],
+  C: [['path', { d: 'M-2 0H-.3M.3 0H2M-.3 -.9V.9M.3 -.9V.9' }]],
+  L: [['path', { d: 'M-2 0H-1.5a.375 .375 0 0 1 .75 0a.375 .375 0 0 1 .75 0a.375 .375 0 0 1 .75 0a.375 .375 0 0 1 .75 0H2' }]],
+  D: [['path', { d: 'M-2 0H-.6M.6 0H2M.6 -.7V.7' }], ['path', { d: 'M-.6 -.7L.6 0L-.6 .7Z' }]],
+  LED: [['path', { d: 'M-2 0H-.6M.6 0H2M.6 -.7V.7' }], ['path', { d: 'M-.6 -.7L.6 0L-.6 .7Z' }],
+    ['path', { d: 'M0 -.9l.6 -.7M.5 -.7l.6 -.7M.35 -1.6h.25v.25M.85 -1.4h.25v.25' }]],
+  NPN: [['circle', { cx: .6, cy: 0, r: 1.55 }], ['path', { d: 'M-2 0H-.4M-.4 -.9V.9M-.4 -.4L2 -1.4V-2M-.4 .4L2 1.4V2' }],
+    ['path', { class: 'fill', d: 'M1.55 1.2L.9 1.25L1.25 .7Z' }]],
+  PNP: [['circle', { cx: .6, cy: 0, r: 1.55 }], ['path', { d: 'M-2 0H-.4M-.4 -.9V.9M-.4 -.4L2 -1.4V-2M-.4 .4L2 1.4V2' }],
+    ['path', { class: 'fill', d: 'M-.15 -.55L.45 -.6L.2 -1.05Z' }]],
+  NMOS: [['path', { d: 'M-2 0H-.6M-.6 -1V1M-.2 -1.1V-.5M-.2 -.3V.3M-.2 .5V1.1M-.2 -.8H2V-2M-.2 .8H2V2M-.2 0H1V.8' }],
+    ['path', { class: 'fill', d: 'M-.15 0L.35 -.25V.25Z' }]],
+  PMOS: [['path', { d: 'M-2 0H-.6M-.6 -1V1M-.2 -1.1V-.5M-.2 -.3V.3M-.2 .5V1.1M-.2 -.8H2V-2M-.2 .8H2V2M-.2 0H1V-.8' }],
+    ['path', { class: 'fill', d: 'M.55 0L.05 -.25V.25Z' }]],
+  OPAMP: [['path', { d: 'M-3 -3L3 0L-3 3Z' }], ['path', { d: 'M-4 -2H-3M-4 2H-3M3 0H4M-2.6 -2H-2M-2.3 -2.3V-1.7M-2.6 2H-2' }]],
+  V: [['circle', { cx: 0, cy: 0, r: 1.2 }], ['path', { d: 'M0 -2V-1.2M0 1.2V2M-.3 -.55H.3M0 -.85V-.25M-.3 .6H.3' }]],
+  I: [['circle', { cx: 0, cy: 0, r: 1.2 }], ['path', { d: 'M0 -2V-1.2M0 1.2V2M0 -.7V.7M-.35 .3L0 .7L.35 .3' }]],
+  GND: [['path', { d: 'M0 0V.8M-1 .8H1M-.6 1.2H.6M-.25 1.6H.25' }]],
+};
+const BBOX = { R: [-2, -.8, 2, .8], C: [-2, -.9, 2, .9], L: [-2, -.8, 2, .8], D: [-2, -.8, 2, .8], LED: [-2, -1.7, 2, .8],
+  NPN: [-2, -2, 2.2, 2], PNP: [-2, -2, 2.2, 2], NMOS: [-2, -2, 2, 2], PMOS: [-2, -2, 2, 2], OPAMP: [-4, -3, 4, 3], V: [-1.3, -2, 1.3, 2], I: [-1.3, -2, 1.3, 2] };
+function drawSym(type, g){ for (const [tag, a] of SYM[type]) el(tag, a, g); }
+const xfAttr = (x, y, rot, mirror) => 'translate(' + x + ' ' + y + ') rotate(' + ((rot | 0) & 3) * 90 + ')' + (mirror ? ' scale(-1 1)' : '');
+function rotBox(b, rot, mirror){
+  const pts = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].map(([x, y]) => C.xform(x, y, rot, mirror));
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/* ---------- palette ---------- */
+const TOOLS = [
+  ['select', 'Select', 'Esc'], ['wire', 'Wire', 'W'], null,
+  ['R', 'R', 'R'], ['C', 'C', 'C'], ['L', 'L', 'L'], ['D', 'Diode', 'D'], ['LED', 'LED', ''], ['NPN', 'NPN', 'Q'], ['PNP', 'PNP', ''],
+  ['NMOS', 'NMOS', 'M'], ['PMOS', 'PMOS', ''], ['OPAMP', 'Op-amp', 'U'], ['V', 'V source', 'V'], ['I', 'I source', 'I'], null,
+  ['label', 'Label', 'N'], ['ground', 'Ground', 'G'], ['port', 'Port', 'P'], ['block', 'Block', 'B'],
+];
+const KEYS = { Escape: 'select', w: 'wire', r: 'R', c: 'C', l: 'L', d: 'D', q: 'NPN', m: 'NMOS', u: 'OPAMP', v: 'V', i: 'I', n: 'label', g: 'ground', p: 'port', b: 'block' };
+function buildPalette(){
+  const pal = $('#palette');
+  for (const t of TOOLS) {
+    if (!t) { el('hr', null, pal); continue; }
+    const [id, name, key] = t;
+    const b = el('button', { 'data-tool': id, title: name + (key ? ' (' + key + ')' : '') }, pal);
+    const s = el('svg', { viewBox: '-4.5 -3 9 6' }, b);
+    const g = el('g', { class: 'sym' }, s);
+    g.style.cssText = 'fill:none;stroke:currentColor;stroke-width:.3;stroke-linecap:round';
+    if (SYM[id]) { drawSym(id, g); for (const f of g.querySelectorAll('.fill')) f.style.fill = 'currentColor'; }
+    else if (id === 'ground') { for (const [tag, a] of SYM.GND) el(tag, a, g).setAttribute('transform', 'translate(0 -1)'); }
+    else if (id === 'wire') el('path', { d: 'M-3 1.5H0V-1.5H3' }, g);
+    else if (id === 'select') el('path', { d: 'M-1.5 -2.2L1.5 .6L.1 .7L1 2.2L.4 2.5L-.4 1L-1.5 2Z' }, g);
+    else if (id === 'label') { el('path', { d: 'M-3.5 1.5H3.5' }, g); el('text', { x: -2.6, y: .6, style: 'font-size:2.2px;stroke:none;fill:currentColor' }, g, 'NET'); }
+    else if (id === 'port') el('path', { d: 'M-3 -1H1.5L3 0L1.5 1H-3Z' }, g);
+    else if (id === 'block') el('path', { d: 'M-2.5 -2.5H2.5V2.5H-2.5ZM-3.5 -1H-2.5M-3.5 1H-2.5M2.5 0H3.5' }, g);
+    el('span', null, b, name);
+    b.onclick = () => { b.blur(); setTool(id); };
+  }
+}
+function setTool(id){
+  if (id !== 'select' && !editable()) { toast('Editing is off: ' + modeText()); return; }
+  if (id === 'block') {
+    pickSheet(sid => { S.tool = 'block'; S.ghost = { rot: 0, mirror: false, sheet: sid }; finishTool(); });
+    return;
+  }
+  S.tool = id; S.ghost.rot = 0; S.ghost.mirror = false; finishTool();
+}
+function finishTool(){
+  S.wire = null; lastDown = null;
+  for (const b of document.querySelectorAll('#palette button')) b.classList.toggle('on', b.dataset.tool === S.tool);
+  $('#cv').style.cursor = S.tool === 'select' ? 'default' : 'crosshair';
+  renderGhost(); renderOver();
+}
+
+/* ---------- coordinates ---------- */
+const cv = $('#cv'), world = $('#world');
+function applyView(){
+  world.setAttribute('transform', 'translate(' + S.view.x + ' ' + S.view.y + ') scale(' + S.view.z * G + ')');
+  $('#gridRect').setAttribute('fill', S.view.z * G >= 9 ? 'url(#gridFine)' : 'url(#gridCoarse)');
+  $('#stZoom').textContent = Math.round(S.view.z * 100) + ' %';
+}
+function toWorld(e){ const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - S.view.x) / (S.view.z * G), (e.clientY - r.top - S.view.y) / (S.view.z * G)]; }
+const snap = p => [Math.round(p[0]), Math.round(p[1])];
+
+/* ---------- undo (per sheet, local edits) ---------- */
+function mutate(fn){
+  const s = sheet(); if (!s || !editable()) return false;
+  (S.undo[S.cur] = S.undo[S.cur] || []).push(JSON.stringify(s));
+  if (S.undo[S.cur].length > 200) S.undo[S.cur].shift();
+  S.redo[S.cur] = [];
+  fn(s);
+  changed();
+  return true;
+}
+function undoRedo(redo){
+  const from = redo ? S.redo : S.undo, to = redo ? S.undo : S.redo;
+  const st = from[S.cur]; if (!st || !st.length || !editable()) return;
+  (to[S.cur] = to[S.cur] || []).push(JSON.stringify(sheet()));
+  const prev = JSON.parse(st.pop());
+  S.work.sheets[S.cur] = prev; S.sel.clear(); changed();
+}
+function changed(){ render(); scheduleLive(); if (S.mode === 'local') persistLocal(false); }
+
+/* ---------- rendering ---------- */
+function render(){ renderTop(); renderItems(); renderOver(); renderGhost(); renderSide(); renderBanner(); renderConflict(); renderStatus(); }
+function renderTop(){
+  const t = $('#title');
+  if (document.activeElement !== t) t.value = S.work.project ? (S.work.project.title || '') : '';
+  t.disabled = !editable() || !S.work.project;
+  const cr = $('#crumbs'); cr.textContent = '';
+  S.path.forEach((p, i) => {
+    const s = S.work.sheets[p.sid]; const name = (s && s.name || '?') + (p.ref ? ' (' + p.ref + ')' : '');
+    if (i) el('span', null, cr, '›');
+    if (i === S.path.length - 1) el('b', null, cr, name);
+    else el('button', null, cr, name).onclick = () => { S.path = S.path.slice(0, i + 1); openSheet(p.sid, true); };
+  });
+  const dirty = dirtyKeys().length;
+  $('#btnSave').disabled = !editable() || !dirty;
+  $('#btnSave').hidden = !S.canWrite;
+  $('#btnUndo').disabled = !(S.undo[S.cur] || []).length || !editable();
+  $('#btnRedo').disabled = !(S.redo[S.cur] || []).length || !editable();
+}
+function partLabelPos(p, child){
+  let b;
+  if (p.type === 'SHEET') b = rotBox([0, 0, 8, C.blockShape(child).h], p.rot, p.mirror === true);
+  else b = rotBox(BBOX[p.type], p.rot, p.mirror === true);
+  const x0 = p.x + b[0], y0 = p.y + b[1], x1 = p.x + b[2], y1 = p.y + b[3];
+  // tall parts: labels on the right; wide parts: reference above, value below
+  return (y1 - y0 >= x1 - x0) ? { ref: [x1 + .5, (y0 + y1) / 2 - .2, 'start'], val: [x1 + .5, (y0 + y1) / 2 + 1, 'start'] }
+    : { ref: [(x0 + x1) / 2, y0 - .4, 'middle'], val: [(x0 + x1) / 2, y1 + 1.2, 'middle'] };
+}
+function drawPart(p, i, parent, ghost){
+  const g = el('g', { 'data-k': ghost ? null : 'p:' + i, class: S.sel.has('p:' + i) && !ghost ? 'sel' : null }, parent);
+  const child = p.type === 'SHEET' ? S.work.sheets[p.sheet] : null;
+  const inner = el('g', { class: 'sym', transform: xfAttr(p.x, p.y, p.rot, p.mirror === true) }, g);
+  if (p.type === 'SHEET') {
+    const sh = C.blockShape(child);
+    el('rect', { class: 'hitbox', x: -.3, y: -.3, width: 8.6, height: sh.h + .6 }, inner);
+    el('rect', { class: 'block', x: 0, y: 0, width: 8, height: sh.h, rx: .3 }, inner);
+    for (const q of sh.pins) el('circle', { class: 'pin', cx: q.dx, cy: q.dy, r: .22 }, inner);
+    const c = rotBox([0, 0, 8, sh.h], p.rot, p.mirror === true);
+    const cx = p.x + (c[0] + c[2]) / 2, cy = p.y + (c[1] + c[3]) / 2;
+    // pin names, upright, inside the block next to their pin
+    for (const q of C.partPins(p, S.work.sheets)) {
+      if (q.x !== cx && Math.abs(q.x - cx) >= Math.abs(q.y - cy)) el('text', { x: q.x + (q.x < cx ? .5 : -.5), y: q.y + .35, 'text-anchor': q.x < cx ? 'start' : 'end', style: 'font-size:.9px' }, g, q.name);
+      else el('text', { x: q.x, y: q.y + (q.y < cy ? 1.2 : -.5), 'text-anchor': 'middle', style: 'font-size:.9px' }, g, q.name);
+    }
+    el('text', { x: cx, y: cy + .4, 'text-anchor': 'middle', style: 'font-weight:600' }, g, child ? child.name : '(missing sheet)');
+  } else {
+    const b = BBOX[p.type] || [-2, -1, 2, 1];
+    el('rect', { class: 'hitbox', x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1] }, inner);
+    drawSym(p.type, inner);
+  }
+  const lp = partLabelPos(p, child);
+  el('text', { x: lp.ref[0], y: lp.ref[1], 'text-anchor': lp.ref[2] }, g, String(p.ref || '?'));
+  const t = C.TYPES[p.type] || {};
+  let val = '';
+  if (t.value === 'num') val = C.normValue(p.value) || String(p.value == null ? '' : p.value);
+  else if (t.value === 'spec') { const sp = C.parseSpec(p.value); val = sp.text || String(p.value == null ? '' : p.value); }
+  else if (t.model) val = p.model ? String(p.model) : '';
+  if (val) el('text', { class: 'val', x: lp.val[0], y: lp.val[1], 'text-anchor': lp.val[2] }, g, val.length > 28 ? val.slice(0, 27) + '…' : val);
+  return g;
+}
+function drawGround(o, i, parent, ghost){
+  const g = el('g', { 'data-k': ghost ? null : 'g:' + i, class: S.sel.has('g:' + i) && !ghost ? 'sel' : null }, parent);
+  const inner = el('g', { class: 'sym', transform: xfAttr(o.x, o.y, o.rot, false) }, g);
+  el('rect', { class: 'hitbox', x: -1.1, y: -.2, width: 2.2, height: 2 }, inner);
+  drawSym('GND', inner);
+}
+function drawLabel(o, i, parent, ghost){
+  const g = el('g', { 'data-k': ghost ? null : 'l:' + i, class: S.sel.has('l:' + i) && !ghost ? 'sel' : null }, parent);
+  const name = String(o.name || '?');
+  el('rect', { class: 'hitbox', x: o.x - .2, y: o.y - 1.3, width: .7 * name.length + .8, height: 1.5 }, g);
+  el('path', { class: 'wire', d: 'M' + (o.x - .3) + ' ' + o.y + 'h.6M' + o.x + ' ' + (o.y - .3) + 'v.6', style: 'stroke-width:.1' }, g);
+  el('text', { class: 'lab', x: o.x + .3, y: o.y - .35 }, g, name);
+}
+function drawPort(o, i, parent, ghost){
+  const g = el('g', { 'data-k': ghost ? null : 'o:' + i, class: S.sel.has('o:' + i) && !ghost ? 'sel' : null }, parent);
+  const name = String(o.name || '?'), w = Math.max(2.6, .68 * name.length + 1.4);
+  const r = (o.rot | 0) & 3;
+  // the flag points at the connection point; rot 0: flag on the left, rot 2: on the right
+  const dir = r === 2 ? 1 : -1;
+  const inner = el('g', { class: 'sym' }, g);
+  if (r === 1 || r === 3) {
+    const d = r === 1 ? -1 : 1;
+    el('path', { d: 'M' + o.x + ' ' + o.y + 'l.7 ' + (d * .8) + 'v' + (d * 2.4) + 'h-1.4v' + (-d * 2.4) + 'z' }, inner);
+    el('rect', { class: 'hitbox', x: o.x - .8, y: Math.min(o.y, o.y + d * 3.3), width: 1.6, height: 3.3 }, inner);
+    el('text', { x: o.x + 1.1, y: o.y + d * 2 + .4, 'text-anchor': 'start' }, g, name);
+  } else {
+    el('path', { d: 'M' + o.x + ' ' + o.y + 'l' + (dir * .8) + ' -.7h' + (dir * (w - .8)) + 'v1.4h' + (-dir * (w - .8)) + 'z' }, inner);
+    el('rect', { class: 'hitbox', x: Math.min(o.x, o.x + dir * w), y: o.y - .8, width: w, height: 1.6 }, inner);
+    el('text', { x: o.x + dir * (w / 2 + .4), y: o.y + .38, 'text-anchor': 'middle' }, g, name);
+  }
+  if (o.dir) el('text', { class: 'val', x: o.x + (r === 2 ? w + .5 : -w - .5), y: o.y + .38, 'text-anchor': r === 2 ? 'start' : 'end', style: 'font-size:.8px' }, g, r & 1 ? '' : o.dir);
+}
+function junctions(s){
+  const cnt = new Map(), add = (k, n) => cnt.set(k, (cnt.get(k) || 0) + n);
+  const wires = (s.wires || []).filter(w => w && Array.isArray(w.a) && Array.isArray(w.b));
+  const pts = [];
+  for (const w of wires) { add(w.a + '', 1); add(w.b + '', 1); pts.push(w.a, w.b); }
+  for (const p of s.parts || []) if (p && C.TYPES[p.type]) for (const q of C.partPins(p, S.work.sheets)) { add(q.x + ',' + q.y, 1); pts.push([q.x, q.y]); }
+  const seen = new Set();
+  for (const [x, y] of pts) {
+    const k = x + ',' + y; if (seen.has(k)) continue; seen.add(k);
+    for (const w of wires) if (C.onSeg(x, y, w.a, w.b) && k !== w.a + '' && k !== w.b + '') add(k, 2);
+  }
+  return [...cnt].filter(([, n]) => n >= 3).map(([k]) => k.split(',').map(Number));
+}
+function renderItems(){
+  const L = $('#layerItems'); L.textContent = '';
+  const s = sheet();
+  $('#empty').hidden = !!s || S.mode === 'init';
+  if (!s) { $('#empty').textContent = S.mode === 'init' ? '' : 'No sheet is open.'; return; }
+  (s.wires || []).forEach((w, i) => {
+    if (!w || !Array.isArray(w.a) || !Array.isArray(w.b)) return;
+    const g = el('g', { 'data-k': 'w:' + i }, L);
+    const d = 'M' + w.a[0] + ' ' + w.a[1] + 'L' + w.b[0] + ' ' + w.b[1];
+    el('path', { class: 'hit', d }, g);
+    el('path', { class: 'wire' + (S.sel.has('w:' + i) ? ' sel' : ''), d }, g);
+  });
+  (s.parts || []).forEach((p, i) => { if (p && (C.TYPES[p.type])) drawPart(p, i, L); });
+  (s.grounds || []).forEach((o, i) => o && drawGround(o, i, L));
+  (s.labels || []).forEach((o, i) => o && drawLabel(o, i, L));
+  (s.ports || []).forEach((o, i) => o && drawPort(o, i, L));
+  for (const [x, y] of junctions(s)) el('circle', { class: 'junc', cx: x, cy: y, r: .32 }, L);
+  renderLit();
+}
+function renderLit(){
+  const L = $('#layerLit'); L.textContent = '';
+  const s = sheet(); if (!s || !S.lit) return;
+  // draw all wires of the net that is lit
+  (s.wires || []).forEach(w => {
+    if (!w || !Array.isArray(w.a)) return;
+    if (C.netAt(S.work, S.cur, w.a[0], w.a[1]) === S.lit) el('path', { class: 'netlit', d: 'M' + w.a[0] + ' ' + w.a[1] + 'L' + w.b[0] + ' ' + w.b[1] }, L);
+  });
+}
+function renderOver(){
+  const L = $('#layerOver'); L.textContent = '';
+  if (S.drag && S.drag.kind === 'box') {
+    const [x0, y0] = S.drag.start, [x1, y1] = S.drag.now;
+    el('rect', { class: 'box', x: Math.min(x0, x1), y: Math.min(y0, y1), width: Math.abs(x1 - x0), height: Math.abs(y1 - y0) }, L);
+  }
+  if (S.tool === 'wire' && S.wire && S.pointer) {
+    const segs = wireSegs(S.wire.last, S.pointer, S.wire.hFirst);
+    for (const [a, b] of segs) el('path', { class: 'preview', d: 'M' + a[0] + ' ' + a[1] + 'L' + b[0] + ' ' + b[1] }, L);
+  }
+  if (S.tool === 'wire' && S.pointer) el('circle', { cx: S.pointer[0], cy: S.pointer[1], r: .25, class: 'preview' }, L);
+}
+function ghostItem(){
+  if (!S.pointer) return null;
+  const [x, y] = S.pointer, { rot, mirror } = S.ghost;
+  if (C.TYPES[S.tool] && S.tool !== 'SHEET') return { kind: 'part', o: { ref: C.nextRef(sheet() || {}, S.tool), type: S.tool, x, y, rot, mirror, ...defaultsFor(S.tool) } };
+  if (S.tool === 'block') return { kind: 'part', o: { ref: C.nextRef(sheet() || {}, 'SHEET'), type: 'SHEET', x, y, rot, mirror: false, sheet: S.ghost.sheet } };
+  if (S.tool === 'ground') return { kind: 'ground', o: { x, y, rot } };
+  if (S.tool === 'label') return { kind: 'label', o: { name: nextName(sheet(), 'labels', 'NET'), x, y, rot: 0 } };
+  if (S.tool === 'port') return { kind: 'port', o: { name: nextName(sheet(), 'ports', 'P'), dir: 'in', x, y, rot } };
+  return null;
+}
+function renderGhost(){
+  const L = $('#layerGhost'); L.textContent = '';
+  const gi = ghostItem(); if (!gi || !sheet()) return;
+  if (gi.kind === 'part') drawPart(gi.o, -1, L, true);
+  else if (gi.kind === 'ground') drawGround(gi.o, -1, L, true);
+  else if (gi.kind === 'label') drawLabel(gi.o, -1, L, true);
+  else if (gi.kind === 'port') drawPort(gi.o, -1, L, true);
+}
+function defaultsFor(type){
+  return { R: { value: '10k' }, C: { value: '100n' }, L: { value: '10u' }, V: { value: '5' }, I: { value: '1m' } }[type] || {};
+}
+function nextName(s, list, prefix){
+  const used = new Set(((s && s[list]) || []).map(o => String(o && o.name).toUpperCase()));
+  let n = 1; while (used.has(prefix + n)) n++; return prefix + n;
+}
+
+/* ---------- side panel ---------- */
+function renderSide(){ renderInspector(); renderSheets(); }
+function field(parent, label, value, onChange, opts = {}){
+  const row = el('div', { class: 'row' }, parent);
+  el('label', null, row, label);
+  let inp;
+  if (opts.options) { inp = el('select', null, row); for (const [v, t] of opts.options) el('option', { value: v, selected: v === value }, inp, t); }
+  else inp = el('input', { value: value == null ? '' : String(value), maxlength: opts.max || 64, spellcheck: 'false' }, row);
+  inp.disabled = !editable() || !!opts.readonly;
+  if (opts.name) inp.name = opts.name;
+  const commit = () => { const v = inp.value.trim(); if (v !== String(value == null ? '' : value)) onChange(v, inp); };
+  inp.onchange = commit;
+  if (!opts.options) inp.onkeydown = e => { if (e.key === 'Enter') { commit(); inp.blur(); } if (e.key === 'Escape') { inp.value = value == null ? '' : value; inp.blur(); } };
+  return inp;
+}
+function selItems(){ const s = sheet(); if (!s) return []; return [...S.sel].map(k => { const [t, i] = k.split(':'); const list = { p: 'parts', w: 'wires', l: 'labels', g: 'grounds', o: 'ports' }[t]; return { t, i: +i, list, o: (s[list] || [])[+i] }; }).filter(x => x.o); }
+function renderInspector(){
+  const box = $('#insp'); box.textContent = '';
+  const s = sheet();
+  if (!s) { el('div', { class: 'hint' }, box, S.mode === 'init' ? 'Loading…' : 'Open or create a sheet.'); return; }
+  const items = selItems();
+  if (!items.length) {
+    el('div', { class: 'hint' }, box, 'Sheet ' + s.name + (S.work.project && S.work.project.top === S.cur ? ' (top sheet)' : ' (subcircuit)'));
+    field(box, 'Name', s.name, v => renameSheet(S.cur, v), { name: 'sheetName', max: 32 });
+    if (S.work.project && S.work.project.top !== S.cur) {
+      const ports = s.ports || [];
+      el('div', { class: 'hint' }, box, ports.length ? 'Port order (subcircuit nodes): ' + ports.map(p => p && p.name).join(', ') : 'This sheet has no ports. Add ports (P) to connect it to its block.');
+    }
+    el('div', { class: 'hint', style: 'margin-top:6px' }, box, 'Click a part to edit it. W draws wires. Space turns, X mirrors, Delete deletes. Double-click a block to open its sheet.');
+    return;
+  }
+  if (items.length > 1) {
+    el('div', { class: 'hint' }, box, items.length + ' items selected.');
+    const r = el('div', { class: 'btns' }, box);
+    el('button', { disabled: !editable() }, r, 'Turn').onclick = () => rotateSel();
+    el('button', { class: 'danger', disabled: !editable() }, r, 'Delete').onclick = () => deleteSel();
+    return;
+  }
+  const { t, i, o } = items[0];
+  const upd = fn => mutate(sh => fn(sh));
+  if (t === 'p') {
+    const T = C.TYPES[o.type];
+    el('div', { class: 'hint' }, box, { SHEET: 'Sheet block', OPAMP: 'Op-amp', V: 'Voltage source', I: 'Current source' }[o.type] || o.type);
+    field(box, 'Reference', o.ref, (v, inp) => {
+      if (!C.validRef(v)) { toast('A reference starts with a letter and has at most 16 letters, digits or _.', 'err'); inp.value = o.ref; return; }
+      if ((s.parts || []).some((q, j) => j !== i && q && String(q.ref).toUpperCase() === v.toUpperCase())) { toast('The reference ' + v + ' is already on this sheet.', 'err'); inp.value = o.ref; return; }
+      upd(sh => sh.parts[i].ref = v);
+    }, { name: 'ref', max: 16 });
+    if (T.value) {
+      const inp = field(box, T.value === 'spec' ? 'Value / spec' : 'Value', o.value, v => upd(sh => sh.parts[i].value = v), { name: 'value', max: 200 });
+      const ok = T.value === 'num' ? C.normValue(o.value) : C.parseSpec(o.value).text;
+      el('div', { class: 'hint' + (ok ? '' : ' err') }, box, ok ? 'Netlist: ' + ok + (T.unit ? ' (' + T.unit + ')' : '') : T.value === 'spec' ? (C.parseSpec(o.value).error || 'No correct value') : 'No correct value. Examples: 4k7, 10k, 100n, 2.2u, 1Meg');
+      if (T.value === 'spec') el('div', { class: 'hint' }, box, 'Examples: 5, DC 5 AC 1, SIN(0 1 1k), PULSE(0 5 0 1n 1n 1u 2u). M is mega, m is milli.');
+      inp.dataset.focus = '1';
+    }
+    if (T.model) {
+      const opts = [['', 'Built-in ' + T.model]];
+      for (const mid of Object.keys(S.work.models).sort()) { const m = S.work.models[mid]; if (m && m.name) opts.push([m.name, m.name + ' (user, ' + (m.kind || '?') + ')']); }
+      if (o.model && !opts.some(x => x[0] === o.model)) opts.push([o.model, o.model + ' (missing)']);
+      field(box, 'Model', o.model || '', v => upd(sh => { if (v) sh.parts[i].model = v; else delete sh.parts[i].model; }), { options: opts, name: 'model' });
+    }
+    if (o.type === 'SHEET') {
+      const opts = Object.keys(S.work.sheets).filter(sid => sid !== S.cur).map(sid => [sid, S.work.sheets[sid].name]);
+      if (!S.work.sheets[o.sheet]) opts.push([o.sheet || '', '(missing sheet)']);
+      field(box, 'Sheet', o.sheet, v => upd(sh => sh.parts[i].sheet = v), { options: opts, name: 'sheet' });
+      const r = el('div', { class: 'btns' }, box);
+      el('button', { disabled: !S.work.sheets[o.sheet] }, r, 'Open sheet').onclick = () => descend(o);
+    } else {
+      field(box, 'MPN', o.mpn, v => upd(sh => { if (v) sh.parts[i].mpn = v; else delete sh.parts[i].mpn; }), { name: 'mpn' });
+      field(box, 'Footprint', o.footprint, v => upd(sh => { if (v) sh.parts[i].footprint = v; else delete sh.parts[i].footprint; }), { name: 'footprint' });
+    }
+  } else if (t === 'l') {
+    el('div', { class: 'hint' }, box, 'Net label. Labels with the same name are one net. GND or 0 is ground.');
+    field(box, 'Name', o.name, (v, inp) => { if (!C.validNet(v)) { toast('A net name starts with a letter or _ and has at most 32 letters, digits or _.', 'err'); inp.value = o.name; return; } upd(sh => sh.labels[i].name = v); }, { name: 'labelName', max: 32 });
+  } else if (t === 'o') {
+    el('div', { class: 'hint' }, box, 'Port ' + (i + 1) + ' of ' + (s.ports || []).length + '. The order of the ports is the order of the subcircuit nodes.');
+    field(box, 'Name', o.name, (v, inp) => {
+      if (!C.validNet(v) || C.isGroundName(v)) { toast('This is not a correct port name.', 'err'); inp.value = o.name; return; }
+      if ((s.ports || []).some((q, j) => j !== i && q && String(q.name).toUpperCase() === v.toUpperCase())) { toast('The port ' + v + ' is already on this sheet.', 'err'); inp.value = o.name; return; }
+      upd(sh => sh.ports[i].name = v);
+    }, { name: 'portName', max: 32 });
+    field(box, 'Direction', o.dir || 'in', v => upd(sh => sh.ports[i].dir = v), { options: [['in', 'in (left side of the block)'], ['out', 'out (right side)'], ['bidir', 'bidir (left side)']], name: 'portDir' });
+    const r = el('div', { class: 'btns' }, box);
+    el('button', { disabled: !editable() || i === 0 }, r, 'Move up').onclick = () => { upd(sh => { const a = sh.ports; [a[i - 1], a[i]] = [a[i], a[i - 1]]; }); S.sel = new Set(['o:' + (i - 1)]); render(); };
+    el('button', { disabled: !editable() || i === (s.ports || []).length - 1 }, r, 'Move down').onclick = () => { upd(sh => { const a = sh.ports; [a[i + 1], a[i]] = [a[i], a[i + 1]]; }); S.sel = new Set(['o:' + (i + 1)]); render(); };
+  } else if (t === 'w') {
+    const n = C.netAt(S.work, S.cur, o.a[0], o.a[1]);
+    el('div', { class: 'hint' }, box, 'Wire from (' + o.a + ') to (' + o.b + ').');
+    el('div', null, box, 'Net: ').appendChild(el('b', null, null, n || '(not connected)'));
+  } else if (t === 'g') el('div', { class: 'hint' }, box, 'Ground: net 0.');
+  const r = el('div', { class: 'btns' }, box);
+  if (t !== 'w') el('button', { disabled: !editable() }, r, 'Turn').onclick = () => rotateSel();
+  if (t === 'p' && o.type !== 'SHEET') el('button', { disabled: !editable() }, r, 'Mirror').onclick = () => mirrorSel();
+  el('button', { class: 'danger', disabled: !editable() }, r, 'Delete').onclick = () => deleteSel();
+}
+function renderSheets(){
+  const ul = $('#sheetList'); ul.textContent = '';
+  const top = S.work.project && S.work.project.top;
+  const ids = Object.keys(S.work.sheets).sort((a, b) => (a === top ? -1 : b === top ? 1 : 0) || C.natCmp(S.work.sheets[a].name || '', S.work.sheets[b].name || ''));
+  for (const sid of ids) {
+    const s = S.work.sheets[sid];
+    const li = el('li', { class: sid === S.cur ? 'on' : null, 'data-sid': sid }, ul);
+    el('span', { class: 'nm' }, li, s.name || sid);
+    if (isDirty('sheets/' + sid)) el('span', { class: 'dot', title: 'Unsaved changes' }, li);
+    if (sid === top) el('span', { class: 'tag' }, li, 'top');
+    else if (editable()) { const b = el('button', { title: 'Use as the top sheet', style: 'padding:0 6px;font-size:11px' }, li, 'Set top'); b.onclick = e => { e.stopPropagation(); setTop(sid); }; }
+    if (editable() && sid !== top) { const b = el('button', { title: 'Delete the sheet', class: 'danger', style: 'padding:0 6px;font-size:11px' }, li, '×'); b.onclick = e => { e.stopPropagation(); deleteSheet(sid); }; }
+    li.onclick = () => { S.path = [{ sid }]; openSheet(sid, true); };
+  }
+  for (const k of dirtyKeys()) if (k.startsWith('sheets/') && !S.work.sheets[k.slice(7)]) el('li', { class: 'hint' }, ul, 'Deleted, not saved: ' + ((S.base.sheets[k.slice(7)] || {}).name || k.slice(7)));
+  $('#btnNewSheet').disabled = !editable() || !S.work.project;
+}
+function renderBanner(){
+  const hits = C.safety(S.work);
+  const b = $('#banner');
+  b.hidden = !hits.length;
+  if (hits.length) b.textContent = 'Dangerous voltage. This circuit has a source above 50 V AC or 120 V DC, or a mains net (' + hits.slice(0, 3).join('; ') + (hits.length > 3 ? '; …' : '') + '). A simulation does not show that a real circuit is safe. Work on mains only if you are qualified.';
+}
+function renderConflict(){
+  const b = $('#conflict');
+  b.hidden = !S.conflicts.size;
+  if (!S.conflicts.size) return;
+  const names = [...S.conflicts.keys()].map(k => k === 'project' ? 'the project settings' : k.startsWith('sheets/') ? 'sheet ' + ((S.work.sheets[k.slice(7)] || S.base.sheets[k.slice(7)] || {}).name || k.slice(7)) : 'model ' + k.slice(7));
+  const who = [...S.conflicts.values()].some(r => r && r.by === 'claude') ? 'Claude' : 'Someone';
+  $('#conflictText').textContent = who + ' changed ' + names.join(', ') + ' while you have unsaved edits.';
+}
+function modeText(){
+  return S.mode === 'db' ? (S.canWrite ? 'Project synced' : 'Read only') : S.mode === 'local' ? (S.memOnly ? 'Memory only (not kept)' : 'Browser storage only') : S.mode === 'offline' ? 'Offline' : 'Connecting…';
+}
+function renderStatus(){
+  $('#stMode').textContent = modeText() + (S.busy ? ' · saving…' : '');
+  const n = dirtyKeys().length;
+  $('#stDirty').textContent = n ? n + ' unsaved change' + (n > 1 ? 's' : '') : '';
+  const st = $('#stNet');
+  if (S.mode === 'db' && S.base.project) {
+    const cur = S.netRec && S.netRec.algo === C.ALGO && C.sameSources(S.netRec.sources, C.sourcesOf(S.base));
+    st.textContent = 'Database netlist: ' + (!S.netRec ? 'not written' : cur ? (S.netRec.ok ? 'current' : 'current, with errors') : 'out of date');
+    st.className = cur && S.netRec.ok ? 'ok' : 'bad';
+  } else { st.textContent = ''; }
+  document.title = (n ? '• ' : '') + ((S.work.project && S.work.project.title) || 'mini-spice');
+}
+
+/* ---------- live netlist panel ---------- */
+let liveT = 0, live = null;
+function scheduleLive(){ clearTimeout(liveT); liveT = setTimeout(renderLive, 150); }
+function renderLive(){
+  live = S.work.project ? C.makeNetlist(S.work) : null;
+  const pre = $('#netText'), ul = $('#problems'); ul.textContent = '';
+  if (!live) { pre.textContent = ''; $('#netState').textContent = ''; return; }
+  pre.textContent = live.ok ? live.text : '(The netlist has errors. See the list below.)';
+  $('#netState').textContent = live.ok ? (live.warnings.length ? live.warnings.length + ' warnings' : 'no problems') : live.errors.length + ' errors';
+  $('#netState').className = 'hint' + (live.ok ? '' : ' err');
+  const sname = sid => (S.work.sheets[sid] || {}).name || sid;
+  for (const e of live.errors.slice(0, 100)) el('li', { class: 'e' }, ul, (e.sheet ? sname(e.sheet) + ': ' : '') + e.msg);
+  for (const w of live.warnings.slice(0, 100)) el('li', { class: 'w' }, ul, (w.sheet ? sname(w.sheet) + ': ' : '') + w.msg);
+}
+
+/* ---------- editing actions ---------- */
+function placeAt(p){
+  const gi = ghostItem(); if (!gi) return;
+  if (gi.kind === 'part' && gi.o.type === 'SHEET' && !S.work.sheets[gi.o.sheet]) { toast('Select a sheet for the block first.', 'err'); return; }
+  mutate(s => {
+    if (gi.kind === 'part') { (s.parts = s.parts || []).push(gi.o); S.sel = new Set(['p:' + (s.parts.length - 1)]); }
+    if (gi.kind === 'ground') { (s.grounds = s.grounds || []).push(gi.o); S.sel = new Set(['g:' + (s.grounds.length - 1)]); }
+    if (gi.kind === 'label') { (s.labels = s.labels || []).push(gi.o); S.sel = new Set(['l:' + (s.labels.length - 1)]); }
+    if (gi.kind === 'port') { (s.ports = s.ports || []).push(gi.o); S.sel = new Set(['o:' + (s.ports.length - 1)]); }
+  });
+}
+function wireSegs(a, b, hFirst){
+  if (a[0] === b[0] || a[1] === b[1]) return a[0] === b[0] && a[1] === b[1] ? [] : [[a, b]];
+  const c = hFirst ? [b[0], a[1]] : [a[0], b[1]];
+  return [[a, c], [c, b]];
+}
+function connectionPoints(s){
+  const pts = new Set();
+  for (const p of s.parts || []) if (p && C.TYPES[p.type]) for (const q of C.partPins(p, S.work.sheets)) pts.add(q.x + ',' + q.y);
+  for (const w of s.wires || []) if (w && Array.isArray(w.a)) { pts.add(w.a + ''); pts.add(w.b + ''); }
+  for (const list of ['labels', 'ports', 'grounds']) for (const o of s[list] || []) if (o) pts.add(o.x + ',' + o.y);
+  return pts;
+}
+function onWire(s, p){ return (s.wires || []).some(w => w && Array.isArray(w.a) && C.onSeg(p[0], p[1], w.a, w.b)); }
+function wireClick(p, dbl){
+  const s = sheet(); if (!s) return;
+  if (!S.wire) { S.wire = { start: p, last: p, hFirst: true }; renderOver(); return; }
+  const segs = wireSegs(S.wire.last, p, S.wire.hFirst);
+  const ends = connectionPoints(s), hit = ends.has(p + '') || onWire(s, p);
+  if (segs.length) mutate(sh => { for (const [a, b] of segs) (sh.wires = sh.wires || []).push({ a: a.slice(), b: b.slice() }); });
+  S.wire.last = p;
+  if (dbl || (hit && (p[0] !== S.wire.start[0] || p[1] !== S.wire.start[1]))) S.wire = null;
+  renderOver();
+}
+function deleteSel(){
+  const items = selItems(); if (!items.length) return;
+  mutate(s => {
+    const by = {}; for (const it of items) (by[it.list] = by[it.list] || []).push(it.i);
+    for (const list in by) { const del = new Set(by[list]); s[list] = (s[list] || []).filter((_, j) => !del.has(j)); }
+  });
+  S.sel.clear(); render();
+}
+function rotateSel(){
+  const items = selItems().filter(x => x.t !== 'w'); if (!items.length) return;
+  mutate(s => { for (const it of items) { const o = s[it.list][it.i]; if (it.t !== 'l') o.rot = (((o.rot | 0) + 1) & 3); } });
+}
+function mirrorSel(){
+  const items = selItems().filter(x => x.t === 'p' && x.o.type !== 'SHEET'); if (!items.length) return;
+  mutate(s => { for (const it of items) { const o = s.parts[it.i]; o.mirror = !(o.mirror === true); } });
+}
+function itemPoints(s, t, o){
+  if (t === 'p') return C.partPins(o, S.work.sheets).map(q => [q.x, q.y]);
+  if (t === 'w') return [o.a, o.b];
+  return [[o.x, o.y]];
+}
+function startMove(p){
+  const s = sheet(), items = selItems();
+  const moving = new Set();                  // points that move: pins of moving parts and label/port/ground points
+  for (const it of items) if (it.t !== 'w') for (const q of itemPoints(s, it.t, it.o)) moving.add(q + '');
+  // labels, grounds and ports that sit on a moving pin move with it, so they stay connected
+  for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s[list] || []).forEach((o, i) => {
+    if (o && !S.sel.has(t + ':' + i) && moving.has(o.x + ',' + o.y)) items.push({ t, i, list, o });
+  });
+  // a pin that touches a pin of a part that does not move gets a new wire, which stretches
+  const still = new Set();
+  (s.parts || []).forEach((q, i) => { if (q && C.TYPES[q.type] && !S.sel.has('p:' + i)) for (const r of C.partPins(q, S.work.sheets)) still.add(r.x + ',' + r.y); });
+  const orig = JSON.parse(JSON.stringify(s));
+  for (const k of moving) if (still.has(k)) { const pt = k.split(',').map(Number); (orig.wires = orig.wires || []).push({ a: pt, b: pt.slice() }); }
+  const stretch = [];                       // [wire index, end] of wires not selected whose ends sit on moving points
+  (orig.wires || []).forEach((w, i) => { if (!w || S.sel.has('w:' + i)) return; if (moving.has(w.a + '')) stretch.push([i, 'a']); if (moving.has(w.b + '')) stretch.push([i, 'b']); });
+  // a new wire from a pin to a fixed pin: only its end at the moving pin stretches
+  const nOld = (s.wires || []).length;
+  for (let j = stretch.length - 1; j >= 0; j--) if (stretch[j][0] >= nOld && stretch[j][1] === 'a') stretch.splice(j, 1);
+  S.drag = { kind: 'move', start: p, last: p, orig: JSON.stringify(orig), base: JSON.stringify(s), items, stretch, moved: false };
+}
+function doMove(p){
+  const d = S.drag; const dx = p[0] - d.start[0], dy = p[1] - d.start[1];
+  if (!dx && !dy && !d.moved) return;
+  d.moved = true;
+  const s = JSON.parse(d.orig);
+  for (const it of d.items) {
+    const o = s[it.list][it.i];
+    if (it.t === 'w') { o.a = [o.a[0] + dx, o.a[1] + dy]; o.b = [o.b[0] + dx, o.b[1] + dy]; }
+    else { o.x += dx; o.y += dy; }
+  }
+  for (const [i, end] of d.stretch) { const w = s.wires[i]; w[end] = [w[end][0] + dx, w[end][1] + dy]; }
+  S.work.sheets[S.cur] = s;
+  renderItems();
+}
+function endMove(){
+  const d = S.drag; S.drag = null;
+  if (!d.moved) return;
+  const s = sheet();
+  // keep the wires horizontal and vertical: add a corner to each stretched wire that is now diagonal
+  const fix = new Set(d.stretch.map(([i]) => i));
+  const out = [];
+  (s.wires || []).forEach((w, i) => {
+    if (fix.has(i) && w.a[0] !== w.b[0] && w.a[1] !== w.b[1]) {
+      const movedEnd = d.stretch.find(([j, e]) => j === i)[1];
+      const fixed = movedEnd === 'a' ? w.b : w.a, moved = movedEnd === 'a' ? w.a : w.b;
+      const c = [moved[0], fixed[1]];
+      out.push({ a: fixed, b: c }, { a: c, b: moved });
+    } else if (!(w.a[0] === w.b[0] && w.a[1] === w.b[1])) out.push(w);
+  });
+  s.wires = out;
+  const now = JSON.stringify(s);
+  S.work.sheets[S.cur] = JSON.parse(d.base);
+  mutate(sh => { Object.assign(sh, JSON.parse(now)); });
+  // indices of selected wires can change after the corner step; keep the selection of other items
+  S.sel = new Set([...S.sel].filter(k => !k.startsWith('w:')));
+  render();
+}
+function hitKey(e){ const t = e.target.closest && e.target.closest('[data-k]'); return t ? t.getAttribute('data-k') : null; }
+function inBox(s, x0, y0, x1, y1){
+  const [ax, bx] = [Math.min(x0, x1), Math.max(x0, x1)], [ay, by] = [Math.min(y0, y1), Math.max(y0, y1)];
+  const inside = ([x, y]) => x >= ax && x <= bx && y >= ay && y <= by;
+  const keys = [];
+  (s.parts || []).forEach((p, i) => { if (p && C.TYPES[p.type] && inside([p.x, p.y])) keys.push('p:' + i); });
+  (s.wires || []).forEach((w, i) => { if (w && Array.isArray(w.a) && inside(w.a) && inside(w.b)) keys.push('w:' + i); });
+  for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s[list] || []).forEach((o, i) => { if (o && inside([o.x, o.y])) keys.push(t + ':' + i); });
+  return keys;
+}
+
+/* ---------- pointer and keys ---------- */
+let panning = null;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+// Double clicks are found here: the first click can draw the items again, so the browser's dblclick is not reliable.
+function doubleClick(k){
+  if (!k || !k.startsWith('p:')) return;
+  const p = sheet().parts[+k.slice(2)];
+  if (!p) return;
+  if (p.type === 'SHEET') descend(p);
+  else { const f = $('#insp input[name="value"]'); if (f) { f.focus(); f.select(); } }
+}
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  const w = toWorld(e), p = snap(w);
+  if (e.button === 1 || e.button === 2) { panning = { x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y }; return; }
+  if (e.button !== 0 || !sheet()) return;
+  const t = performance.now();
+  const dbl = !!lastDown && t - lastDown.t < 450 && Math.abs(e.clientX - lastDown.x) < 5 && Math.abs(e.clientY - lastDown.y) < 5;
+  lastDown = dbl ? null : { t, x: e.clientX, y: e.clientY };
+  if (S.tool === 'wire') { if (editable()) wireClick(p, dbl); return; }
+  if (dbl && S.tool === 'select') { const k = hitKey(e); if (k) { S.sel = new Set([k]); render(); } doubleClick(k); return; }
+  if (S.tool === 'select') {
+    const k = hitKey(e);
+    if (k) {
+      if (e.shiftKey) { if (S.sel.has(k)) S.sel.delete(k); else S.sel.add(k); render(); return; }
+      if (!S.sel.has(k)) { S.sel = new Set([k]); }
+      S.lit = k.startsWith('w:') ? (() => { const wv = sheet().wires[+k.slice(2)]; return C.netAt(S.work, S.cur, wv.a[0], wv.a[1]); })() : null;
+      render();
+      if (editable()) startMove(p);
+    } else {
+      if (!e.shiftKey) S.sel.clear();
+      S.lit = null;
+      S.drag = { kind: 'box', start: w, now: w };
+      render();
+    }
+  } else if (editable()) placeAt(p);
+});
+cv.addEventListener('pointermove', e => {
+  const w = toWorld(e), p = snap(w);
+  $('#stPos').textContent = 'x ' + p[0] + ', y ' + p[1];
+  if (panning) { S.view.x = panning.vx + e.clientX - panning.x; S.view.y = panning.vy + e.clientY - panning.y; applyView(); return; }
+  const moved = !S.pointer || S.pointer[0] !== p[0] || S.pointer[1] !== p[1];
+  S.pointer = p;
+  if (S.drag && S.drag.kind === 'move') { doMove(p); return; }
+  if (S.drag && S.drag.kind === 'box') { S.drag.now = w; renderOver(); return; }
+  if (moved) { renderGhost(); renderOver(); }
+});
+cv.addEventListener('pointerup', e => {
+  if (panning) { panning = null; return; }
+  if (S.drag && S.drag.kind === 'move') { endMove(); return; }
+  if (S.drag && S.drag.kind === 'box') {
+    const d = S.drag; S.drag = null;
+    if (Math.abs(d.now[0] - d.start[0]) + Math.abs(d.now[1] - d.start[1]) > .3) for (const k of inBox(sheet(), d.start[0], d.start[1], d.now[0], d.now[1])) S.sel.add(k);
+    render();
+  }
+});
+cv.addEventListener('pointerleave', () => { if (!S.drag && !panning) { S.pointer = null; renderGhost(); renderOver(); } });
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const z0 = S.view.z, z = Math.min(8, Math.max(.3, z0 * Math.pow(1.0015, -e.deltaY)));
+  S.view.x = mx - (mx - S.view.x) * z / z0; S.view.y = my - (my - S.view.y) * z / z0; S.view.z = z;
+  applyView();
+}, { passive: false });
+document.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName) || '';
+  const typing = /INPUT|TEXTAREA|SELECT/.test(tag);
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
+  if (!$('#md').hidden) { if (e.key === 'Escape') { $('#md').hidden = true; $('#mdB').textContent = ''; } return; }
+  if (typing) return;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undoRedo(e.shiftKey); return; }
+  if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); undoRedo(true); return; }
+  if (mod) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSel(); return; }
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (S.tool !== 'select' && S.tool !== 'wire') { S.ghost.rot = (S.ghost.rot + 1) & 3; renderGhost(); } else rotateSel();
+    return;
+  }
+  if (e.key === 'x' || e.key === 'X') { if (S.tool !== 'select' && S.tool !== 'wire') { S.ghost.mirror = !S.ghost.mirror; renderGhost(); } else mirrorSel(); return; }
+  if (e.key === '/' && S.wire) { S.wire.hFirst = !S.wire.hFirst; renderOver(); return; }
+  const step = 40;
+  if (e.key.startsWith('Arrow')) { e.preventDefault(); if (e.key === 'ArrowLeft') S.view.x += step; if (e.key === 'ArrowRight') S.view.x -= step; if (e.key === 'ArrowUp') S.view.y += step; if (e.key === 'ArrowDown') S.view.y -= step; applyView(); return; }
+  if (e.key === 'Escape') { if (S.wire) { S.wire = null; renderOver(); return; } S.sel.clear(); S.lit = null; setTool('select'); render(); return; }
+  const t = KEYS[e.key.toLowerCase()];
+  if (t && !e.altKey) { e.preventDefault(); setTool(t); }
+});
+
+/* ---------- sheets ---------- */
+const nameTaken = (name, exceptSid) => {
+  const u = name.toUpperCase();
+  return Object.keys(S.work.sheets).some(sid => sid !== exceptSid && String(S.work.sheets[sid].name).toUpperCase() === u)
+    || Object.values(S.work.models).some(m => m && String(m.name).toUpperCase() === u) || !!C.BUILTIN[u];
+};
+function checkSheetName(v, sid){
+  if (!C.validSheetName(v)) return 'A sheet name starts with a letter and has at most 32 letters, digits or _. It cannot start with MS_.';
+  if (nameTaken(v, sid)) return 'The name ' + v + ' is already used by a sheet or a model.';
+  return '';
+}
+function renameSheet(sid, v){
+  const e = checkSheetName(v, sid); if (e) { toast(e, 'err'); renderInspector(); return; }
+  const prev = S.cur; S.cur = sid; mutate(s => s.name = v); S.cur = prev; render();
+}
+function newSheet(then){
+  promptBox('New sheet', 'Name', '', v => {
+    const e = checkSheetName(v, null); if (e) return e;
+    const sid = 's_' + v.toLowerCase();
+    if (S.work.sheets[sid] || S.base.sheets[sid]) return 'A sheet with this ID exists. Save first or use another name.';
+    return '';
+  }, v => {
+    const sid = 's_' + v.toLowerCase();
+    S.work.sheets[sid] = { schema: 1, name: v, parts: [], wires: [], labels: [], grounds: [], ports: [] };
+    changed();
+    if (then) then(sid); else { S.path = [{ sid }]; openSheet(sid, true); }
+  });
+}
+function setTop(sid){
+  if (!S.work.project || !editable()) return;
+  S.work.project.top = sid; changed();
+  toast('Top sheet: ' + S.work.sheets[sid].name + '. Save to keep it.');
+}
+function deleteSheet(sid){
+  const s = S.work.sheets[sid]; if (!s) return;
+  const users = Object.keys(S.work.sheets).filter(x => (S.work.sheets[x].parts || []).some(p => p && p.type === 'SHEET' && p.sheet === sid)).map(x => S.work.sheets[x].name);
+  confirmBox('Delete sheet ' + s.name + '?', (users.length ? 'Blocks on ' + users.join(', ') + ' use this sheet. They will show an error. ' : '') + 'The database keeps the last revisions in the history. Save to delete it in the project.', 'Delete', () => {
+    delete S.work.sheets[sid]; delete S.undo[sid]; delete S.redo[sid];
+    if (S.cur === sid) { const top = S.work.project && S.work.project.top; S.path = top ? [{ sid: top }] : []; S.cur = top || null; }
+    S.sel.clear(); changed();
+  }, true);
+}
+function pickSheet(cb){
+  const anc = new Set(S.path.map(p => p.sid));
+  const ok = Object.keys(S.work.sheets).filter(sid => !anc.has(sid) && sid !== S.cur && sid !== (S.work.project && S.work.project.top));
+  modal('Place a sheet block', (b, close) => {
+    el('p', { class: 'hint' }, b, 'A block is an instance of a child sheet. Its pins are the ports of that sheet.');
+    for (const sid of ok) el('button', { style: 'margin:3px' }, b, S.work.sheets[sid].name).onclick = () => { close(); cb(sid); };
+    if (!ok.length) el('p', null, b, 'There is no other sheet yet.');
+    const r = el('div', { class: 'btns' }, b);
+    el('button', { class: 'primary' }, r, 'New sheet…').onclick = () => { close(); newSheet(sid => cb(sid)); };
+    el('button', null, r, 'Cancel').onclick = close;
+  });
+}
+function openSheet(sid, fit){
+  if (!S.work.sheets[sid]) return;
+  S.cur = sid; S.sel.clear(); S.lit = null; S.wire = null;
+  if (!S.path.length || S.path[S.path.length - 1].sid !== sid) S.path = [{ sid }];
+  if (fit) fitView();
+  render();
+}
+function descend(p){
+  if (!S.work.sheets[p.sheet]) { toast('The sheet of this block does not exist.', 'err'); return; }
+  if (S.path.some(x => x.sid === p.sheet)) { toast('This sheet contains itself.', 'err'); return; }
+  S.path.push({ sid: p.sheet, ref: p.ref }); openSheet(p.sheet, true);
+}
+function fitView(){
+  const s = sheet(); const r = cv.getBoundingClientRect();
+  if (!s || !r.width) return;
+  const xs = [], ys = [];
+  for (const p of s.parts || []) if (p) { xs.push(p.x - 4, p.x + 10); ys.push(p.y - 4, p.y + 8); }
+  for (const w of s.wires || []) if (w && w.a) { xs.push(w.a[0], w.b[0]); ys.push(w.a[1], w.b[1]); }
+  for (const l of ['labels', 'grounds', 'ports']) for (const o of s[l] || []) if (o) { xs.push(o.x - 5, o.x + 5); ys.push(o.y - 2, o.y + 2); }
+  if (!xs.length) { S.view = { x: r.width / 2, y: r.height / 2, z: 2.2 }; applyView(); return; }
+  const x0 = Math.min(...xs) - 3, x1 = Math.max(...xs) + 3, y0 = Math.min(...ys) - 3, y1 = Math.max(...ys) + 3;
+  const z = Math.min(4, Math.max(.4, Math.min(r.width / ((x1 - x0) * G), r.height / ((y1 - y0) * G))));
+  S.view = { z, x: (r.width - (x1 - x0) * z * G) / 2 - x0 * z * G, y: (r.height - (y1 - y0) * z * G) / 2 - y0 * z * G };
+  applyView();
+}
+
+/* ---------- models and analyses ---------- */
+function modelsDialog(){
+  modal('User models', (b, close) => {
+    el('p', { class: 'hint' }, b, 'Built-in models (MS_D, MS_LED, MS_NPN, MS_PNP, MS_NMOS, MS_PMOS, MS_OPAMP) are generic and own work (MIT). User models are user-supplied: examine the license of each model before you share it.');
+    const tb = el('table', null, b);
+    const hr = el('tr', null, tb); for (const h of ['Name', 'Kind', 'License', 'State', '']) el('th', null, hr, h);
+    for (const mid of Object.keys(S.work.models).sort()) {
+      const m = S.work.models[mid], v = C.validateModel(m.text, m.kind);
+      const tr = el('tr', null, tb);
+      el('td', null, tr, m.name); el('td', null, tr, m.kind); el('td', null, tr, m.license || '(not given)');
+      el('td', { class: v.ok ? 'hint' : 'hint err' }, tr, v.ok ? 'user-supplied' : v.errors[0]);
+      const td = el('td', null, tr);
+      el('button', { disabled: !editable() }, td, 'Edit').onclick = () => { close(); modelEdit(mid); };
+    }
+    if (!Object.keys(S.work.models).length) el('p', null, b, 'No user models yet.');
+    const r = el('div', { class: 'btns' }, b);
+    el('button', { class: 'primary', disabled: !editable() }, r, 'Add a model').onclick = () => { close(); modelEdit(null); };
+    el('button', null, r, 'Close').onclick = close;
+  });
+}
+function modelEdit(mid){
+  const m = mid ? S.work.models[mid] : { name: '', kind: 'model', text: '', license: '', source: '' };
+  modal(mid ? 'Model ' + m.name : 'Add a model', (b, close) => {
+    const kind = field(b, 'Kind', m.kind, () => {}, { options: [['model', '.model line'], ['subckt', '.subckt block']] });
+    const lic = field(b, 'License', m.license, () => {}, { max: 120 });
+    const src = field(b, 'Source', m.source, () => {}, { max: 300 });
+    const ta = el('textarea', { spellcheck: 'false', 'aria-label': 'SPICE text' }, b); ta.value = m.text || '';
+    const msg = el('div', { class: 'hint' }, b);
+    const check = () => { const v = C.validateModel(ta.value, kind.value); msg.className = 'hint' + (v.ok ? '' : ' err'); msg.textContent = v.ok ? 'Name ' + v.name + (v.mtype ? ', type ' + v.mtype : ', ' + v.nodes + ' nodes') : v.errors[0]; return v; };
+    ta.oninput = check; kind.onchange = check; check();
+    el('p', { class: 'hint' }, b, 'Allowed: .model, or one .subckt … .ends with element lines, .model and .param. Commands such as .control and .include are refused.');
+    const r = el('div', { class: 'btns' }, b);
+    el('button', { class: 'primary' }, r, 'Keep').onclick = () => {
+      const v = check(); if (!v.ok) return;
+      if (!lic.value.trim()) { msg.className = 'hint err'; msg.textContent = 'Give the license of the model.'; return; }
+      const id = 'm_' + v.name.toLowerCase();
+      if (id !== mid && (S.work.models[id] || nameTaken(v.name, null) && !(mid && S.work.models[mid].name.toUpperCase() === v.name.toUpperCase()))) { msg.className = 'hint err'; msg.textContent = 'The name ' + v.name + ' is already used.'; return; }
+      if (!/^m_[a-z0-9_]{1,32}$/.test(id)) { msg.className = 'hint err'; msg.textContent = 'The model name is not correct.'; return; }
+      if (mid && id !== mid) delete S.work.models[mid];
+      S.work.models[id] = { ...(mid ? S.work.models[id] || {} : {}), name: v.name, kind: kind.value, text: ta.value, license: lic.value.trim(), source: src.value.trim() };
+      close(); changed(); toast('Model ' + v.name + ' kept. Save to store it in the project.');
+    };
+    if (mid) el('button', { class: 'danger' }, r, 'Delete').onclick = () => { delete S.work.models[mid]; close(); changed(); };
+    el('button', null, r, 'Cancel').onclick = close;
+  });
+}
+function analysisDialog(){
+  if (!S.work.project) return;
+  modal('Analysis', (b, close) => {
+    const pj = clone(S.work.project);
+    pj.analyses = Array.isArray(pj.analyses) ? pj.analyses : [];
+    if (!Number.isInteger(pj.active)) pj.active = -1;
+    el('p', { class: 'hint' }, b, 'The netlist has one active analysis, because LTspice runs only one. Claude can run all of them with ngspice.');
+    const list = el('div', null, b);
+    const draw = () => {
+      list.textContent = '';
+      pj.analyses.forEach((a, i) => {
+        const box = el('div', { style: 'border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0' }, list);
+        const head = el('div', { class: 'btns', style: 'margin:0 0 4px' }, box);
+        const rb = el('input', { type: 'radio', name: 'act', checked: pj.active === i }, head); rb.onchange = () => { pj.active = i; };
+        el('b', null, head, { op: '.op (operating point)', tran: '.tran (transient)', ac: '.ac (small signal)', dc: '.dc (sweep)' }[a.type] || a.type);
+        el('span', { style: 'flex:1' }, head);
+        el('button', { class: 'danger' }, head, 'Remove').onclick = () => { pj.analyses.splice(i, 1); if (pj.active === i) pj.active = -1; else if (pj.active > i) pj.active--; draw(); };
+        const f = (label, key, opts) => field(box, label, a[key], v => { a[key] = key === 'points' ? (Number.isInteger(+v) ? +v : v) : v; }, opts);
+        if (a.type === 'tran') { f('Step', 'step'); f('Stop', 'stop'); f('Start', 'start'); }
+        if (a.type === 'ac') { f('Sweep', 'sweep', { options: [['dec', 'dec'], ['oct', 'oct'], ['lin', 'lin']] }); f('Points', 'points'); f('Start (Hz)', 'fstart'); f('Stop (Hz)', 'fstop'); }
+        if (a.type === 'dc') { f('Source', 'source'); f('Start', 'start'); f('Stop', 'stop'); f('Step', 'step'); }
+      });
+      const none = el('label', { style: 'display:block;margin:6px 0' }, list);
+      const rn = el('input', { type: 'radio', name: 'act', checked: pj.active < 0 }, none); rn.onchange = () => { pj.active = -1; };
+      none.appendChild(document.createTextNode(' No analysis in the netlist'));
+    };
+    draw();
+    const add = el('div', { class: 'btns' }, b);
+    for (const [t, d] of [['op', {}], ['tran', { step: '1u', stop: '1m' }], ['ac', { sweep: 'dec', points: 20, fstart: '10', fstop: '1Meg' }], ['dc', { source: 'V1', start: '0', stop: '5', step: '100m' }]])
+      el('button', { disabled: !editable() }, add, '+ .' + t).onclick = () => { pj.analyses.push({ type: t, ...d }); if (pj.active < 0) pj.active = pj.analyses.length - 1; draw(); };
+    const r = el('div', { class: 'btns' }, b);
+    el('button', { class: 'primary', disabled: !editable() }, r, 'Keep').onclick = () => { S.work.project = pj; close(); changed(); };
+    el('button', null, r, 'Cancel').onclick = close;
+  });
+}
+
+/* ---------- export ---------- */
+const safeFile = s => (String(s || 'mini-spice').replace(/[^A-Za-z0-9_.-]+/g, '_').slice(0, 60) || 'mini-spice');
+function download(name, text, type){
+  try {
+    const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  } catch (e) { toast('The browser does not allow a download here. Use Copy.', 'err'); }
+}
+async function copyText(t){ try { await navigator.clipboard.writeText(t); toast('Copied'); } catch (e) { toast('Copy is not allowed here. Select the text and copy it.', 'err'); } }
+function sheetSvg(){
+  const s = sheet(); if (!s) return '';
+  const g = $('#layerItems').cloneNode(true);
+  const bb = $('#layerItems').getBBox();
+  const pad = 2;
+  const svg = el('svg', { xmlns: SVGNS, viewBox: [bb.x - pad, bb.y - pad, bb.width + 2 * pad, bb.height + 2 * pad].join(' '), width: Math.round((bb.width + 2 * pad) * 12), height: Math.round((bb.height + 2 * pad) * 12) });
+  el('style', null, svg, '.sym{fill:none;stroke:#1d232b;stroke-width:.14;stroke-linecap:round;stroke-linejoin:round}.fill{fill:#1d232b}.wire{stroke:#1f7a4d;stroke-width:.16;stroke-linecap:round;fill:none}.hit,.hitbox{display:none}.junc{fill:#1f7a4d}.block{fill:#fff;stroke:#1d232b;stroke-width:.14}.pin{fill:#fff;stroke:#68717d;stroke-width:.08}text{fill:#1d232b;font-size:1.1px;font-family:system-ui,sans-serif}text.val{fill:#68717d}text.lab{fill:#1f7a4d;font-weight:600}');
+  el('rect', { x: bb.x - pad, y: bb.y - pad, width: bb.width + 2 * pad, height: bb.height + 2 * pad, fill: '#fff' }, svg);
+  for (const n of g.querySelectorAll('.sel')) n.classList.remove('sel');
+  svg.appendChild(g);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<!-- ' + 'mini-spice sheet ' + String(s.name).replace(/-/g, '') + ' -->\n' + new XMLSerializer().serializeToString(svg);
+}
+function exportDialog(){
+  modal('Export', (b, close) => {
+    const r = el('div', { class: 'btns' }, b);
+    const out = el('textarea', { readonly: true, spellcheck: 'false', 'aria-label': 'Export text' }, b);
+    const r2 = el('div', { class: 'btns' }, b);
+    let cur = null;
+    const show = (kind) => {
+      const t = (S.work.project && S.work.project.title) || 'mini-spice';
+      if (kind === 'net') { const n = C.makeNetlist(S.work); cur = { name: safeFile(t) + '.cir', text: n.ok ? n.text : '* The netlist has errors:\n' + n.errors.map(e => '* ' + e.msg).join('\n') + '\n', type: 'text/plain' }; }
+      if (kind === 'bom') cur = { name: safeFile(t) + '-bom.csv', text: C.bom(S.work), type: 'text/csv' };
+      if (kind === 'svg') cur = { name: safeFile(t) + '-' + safeFile((sheet() || {}).name) + '.svg', text: sheetSvg(), type: 'image/svg+xml' };
+      out.value = cur.text;
+    };
+    el('button', null, r, 'Netlist (.cir)').onclick = () => show('net');
+    el('button', null, r, 'BOM (.csv)').onclick = () => show('bom');
+    el('button', null, r, 'Sheet (.svg)').onclick = () => show('svg');
+    el('button', { class: 'primary' }, r2, 'Download').onclick = () => cur && download(cur.name, cur.text, cur.type);
+    el('button', null, r2, 'Copy').onclick = () => cur && copyText(cur.text);
+    el('button', null, r2, 'Close').onclick = close;
+    show('net');
+  });
+}
+
+/* ---------- storage: project database or browser-only ---------- */
+async function lastHistRev(k){
+  try { const snap = await S.db.collection('history').where('unit', '==', recPath(k)).get(); return snap.docs.reduce((m, d) => Math.max(m, +((d.data() || {}).rev) || 0), 0); }
+  catch (e) { return 0; }
+}
+async function saveHistory(k, rec){
+  const rev = +rec.rev || 0;
+  await withRetry(() => S.db.doc('history/' + histKey(k) + '@' + rev).set({ unit: recPath(k), rev, record: rec }));
+  try {
+    const snap = await S.db.collection('history').where('unit', '==', recPath(k)).get();
+    const old = snap.docs.map(d => ({ id: d.id, rev: +((d.data() || {}).rev) || 0 })).sort((a, b) => b.rev - a.rev).slice(HISTORY_KEEP);
+    for (const o of old) await withRetry(() => S.db.doc('history/' + o.id).delete());
+  } catch (e) { /* the history is a help, not a must */ }
+}
+async function saveUnit(k){
+  const b = getUnit('base', k), w = getUnit('work', k), ref = S.db.doc(recPath(k));
+  const cur = await withRetry(() => ref.get());
+  const curData = cur.exists ? (cur.data() || {}) : null;
+  const curRev = curData ? (+curData.rev || 0) : 0;
+  if (b ? !curData || curRev !== (+b.rev || 0) : !!curData) throw { code: 'conflict', remote: curData };
+  if (curData) await saveHistory(k, curData);
+  if (!w) { await withRetry(() => ref.delete()); setUnit('base', k, null); return; }
+  const rev = curData ? curRev + 1 : (await lastHistRev(k)) + 1;
+  const rec = { ...strip(clone(w)), rev, by: 'you', byUser: S.uid || null, at: nowIso(), changeset: null };
+  await withRetry(() => ref.set(rec));
+  setUnit('base', k, rec); setUnit('work', k, clone(rec));
+}
+async function save(){
+  if (!editable()) return;
+  const keys = dirtyKeys();
+  if (!keys.length) { toast('Nothing to save'); return; }
+  if (keys.some(k => S.conflicts.has(k))) { toast('Resolve the conflict first: Load theirs or Keep mine.', 'err'); return; }
+  for (const k of keys) { const w = getUnit('work', k); if (w && JSON.stringify(w).length > MAX_SHEET_JSON_CHARS) { reportErr({ code: 'too_large' }); return; } }
+  if (S.mode === 'local') {
+    for (const k of keys) { const w = getUnit('work', k), b = getUnit('base', k); if (w) { const rec = { ...strip(clone(w)), rev: (b ? +b.rev || 0 : 0) + 1, by: 'you', at: nowIso() }; setUnit('base', k, rec); setUnit('work', k, clone(rec)); } else setUnit('base', k, null); }
+    persistLocal(true); render(); toast('Saved in this browser'); return;
+  }
+  let failed = 0;
+  await busy(async () => {
+    // the project first, then models, then sheets: a reader never sees a sheet that refers to a missing model for long
+    const order = k => k === 'project' ? 0 : k.startsWith('models/') ? 1 : 2;
+    for (const k of keys.sort((a, b) => order(a) - order(b))) {
+      try { await saveUnit(k); }
+      catch (e) { failed++; if (e && e.code === 'conflict') S.conflicts.set(k, e.remote ? clone(e.remote) : null); else reportErr(e); }
+    }
+    try { await writeNetlistIfStale(); } catch (e) { reportErr(e); }
+  });
+  render();
+  if (!failed) toast('Saved');
+  else if (S.conflicts.size) toast('Some changes were not saved: there is a newer revision.', 'err');
+}
+async function writeNetlistIfStale(){
+  if (S.mode !== 'db' || !S.canWrite || !S.base.project) return;
+  const src = C.sourcesOf(S.base);
+  if (S.netRec && S.netRec.algo === C.ALGO && C.sameSources(S.netRec.sources, src)) return;
+  const r = C.makeNetlist(S.base);
+  const rec = { algo: r.algo, ok: r.ok, text: r.text, errors: r.errors.slice(0, 50), warnings: r.warnings.slice(0, 50), sources: src, by: 'you', at: nowIso() };
+  await withRetry(() => S.db.doc('netlist/main').set(rec));
+  S.netRec = rec; renderStatus();
+}
+let netT = 0;
+function scheduleNetCheck(){
+  clearTimeout(netT);
+  if (S.mode !== 'db' || !S.started || !S.canWrite) return;
+  netT = setTimeout(() => { writeNetlistIfStale().catch(() => {}); }, NET_DEBOUNCE_MS);
+}
+function applyRemote(k, rec){
+  if (rec && (typeof rec !== 'object' || Array.isArray(rec))) return;
+  const b = getUnit('base', k), w = getUnit('work', k);
+  if (contentKey(rec) === contentKey(b) && (!rec || (+rec.rev || 0) === (+(b && b.rev) || 0))) return;
+  const dirty = isDirty(k);
+  if (!dirty || contentKey(rec) === contentKey(w)) {
+    setUnit('base', k, clone(rec)); setUnit('work', k, clone(rec)); S.conflicts.delete(k);
+    if (k === 'sheets/' + S.cur) { S.sel.clear(); S.lit = null; S.drag = null; }
+    return;
+  }
+  S.conflicts.set(k, clone(rec));
+}
+function afterRemote(){
+  if (!S.started && S.loaded.project && S.loaded.sheets && S.loaded.models) { S.started = true; finishStart(); return; }
+  if (!S.started) return;
+  if (!S.cur || !S.work.sheets[S.cur]) {
+    const top = S.work.project && S.work.project.top;
+    const first = top && S.work.sheets[top] ? top : Object.keys(S.work.sheets).sort()[0];
+    S.path = first ? [{ sid: first }] : []; S.cur = first || null;
+    if (first) { if (S.closeWelcome) S.closeWelcome(); fitView(); }
+  }
+  render(); scheduleLive(); scheduleNetCheck();
+}
+function subscribe(){
+  const db = S.db;
+  const lost = err => { toast('Lost the connection to the project data (' + (err && err.code) + '). Reload the page to reconnect.', 'err'); S.mode = 'offline'; render(); };
+  db.doc('meta/project').onSnapshot(s => { applyRemote('project', s.exists ? s.data() : null); S.loaded.project = true; afterRemote(); }, lost);
+  const col = (name) => db.collection(name).onSnapshot(snap => {
+    const seen = new Set();
+    for (const d of snap.docs) { seen.add(d.id); applyRemote(name + '/' + d.id, d.data()); }
+    for (const id of Object.keys(S.base[name])) if (!seen.has(id)) applyRemote(name + '/' + id, null);
+    S.loaded[name] = true; afterRemote();
+  }, lost);
+  col('sheets'); col('models');
+  db.doc('netlist/main').onSnapshot(s => { S.netRec = s.exists ? (s.data() || null) : null; renderStatus(); scheduleNetCheck(); }, () => {});
+}
+function persistLocal(saved){
+  if (S.memOnly) return;
+  try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ v: 1, base: S.base, work: S.work })); }
+  catch (e) { S.memOnly = true; if (saved) toast('The browser storage is not available. The project stays in memory only.', 'err'); renderStatus(); }
+}
+function loadLocal(){
+  try { const d = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null'); if (d && d.v === 1 && d.base && d.work) return d; }
+  catch (e) { S.memOnly = true; }
+  return null;
+}
+function sampleUnits(){
+  const P = (ref, type, x, y, rot, more) => ({ ref, type, x, y, rot, mirror: false, ...more });
+  return {
+    project: { schema: 1, title: 'Inverting amplifier (sample)', top: 's_main', active: 0,
+      analyses: [{ type: 'tran', step: '10u', stop: '5m' }, { type: 'ac', sweep: 'dec', points: 20, fstart: '10', fstop: '100k' }, { type: 'op' }] },
+    sheets: {
+      s_main: { schema: 1, name: 'MAIN', parts: [P('V1', 'V', 6, 12, 0, { value: 'SIN(0 0.5 1k) AC 1' }), P('X1', 'SHEET', 12, 6, 0, { sheet: 's_amp' }), P('R3', 'R', 28, 10, 1, { value: '10k' })],
+        wires: [{ a: [6, 10], b: [6, 8] }, { a: [6, 8], b: [12, 8] }, { a: [20, 8], b: [28, 8] }],
+        labels: [{ name: 'VIN', x: 8, y: 8, rot: 0 }, { name: 'VOUT', x: 24, y: 8, rot: 0 }], grounds: [{ x: 6, y: 14, rot: 0 }, { x: 28, y: 12, rot: 0 }], ports: [] },
+      s_amp: { schema: 1, name: 'AMP', parts: [P('U1', 'OPAMP', 20, 10, 0), P('R1', 'R', 8, 12, 0, { value: '10k' }), P('R2', 'R', 18, 16, 0, { value: '100k' })],
+        wires: [{ a: [2, 12], b: [6, 12] }, { a: [10, 12], b: [16, 12] }, { a: [16, 8], b: [14, 8] }, { a: [12, 12], b: [12, 16] }, { a: [12, 16], b: [16, 16] },
+          { a: [20, 16], b: [26, 16] }, { a: [26, 16], b: [26, 10] }, { a: [24, 10], b: [28, 10] }],
+        labels: [], grounds: [{ x: 14, y: 8, rot: 0 }], ports: [{ name: 'IN', dir: 'in', x: 2, y: 12, rot: 0 }, { name: 'OUT', dir: 'out', x: 28, y: 10, rot: 2 }] },
+    },
+    models: {},
+  };
+}
+function emptyUnits(){ return { project: { schema: 1, title: 'New circuit', top: 's_main', active: -1, analyses: [{ type: 'op' }] }, sheets: { s_main: { schema: 1, name: 'MAIN', parts: [], wires: [], labels: [], grounds: [], ports: [] } }, models: {} }; }
+function useUnits(u, asWork){
+  // asWork: put the units in the working copies only (the user saves them); else in both
+  S.work = clone(u);
+  if (!asWork) S.base = clone(u);
+}
+function welcome(){
+  if (!S.canWrite) { $('#empty').hidden = false; $('#empty').textContent = 'This project is empty.'; return; }
+  S.closeWelcome = modal('Start a circuit', (b, close) => {
+    el('p', null, b, 'This project has no circuit yet.');
+    const r = el('div', { class: 'btns' }, b);
+    el('button', { class: 'primary' }, r, 'Load the sample circuit').onclick = () => { close(); S.closeWelcome = null; startWith(sampleUnits()); };
+    el('button', null, r, 'Start an empty project').onclick = () => { close(); S.closeWelcome = null; startWith(emptyUnits()); };
+  });
+}
+async function startWith(u){
+  useUnits(u, true);
+  S.path = [{ sid: u.project.top }]; openSheet(u.project.top, true);
+  scheduleLive();
+  if (S.mode === 'db') await save();
+  else { persistLocal(true); render(); }
+}
+function finishStart(){
+  const top = S.work.project && S.work.project.top;
+  if (!S.work.project && !Object.keys(S.work.sheets).length) { render(); welcome(); return; }
+  const first = top && S.work.sheets[top] ? top : Object.keys(S.work.sheets).sort()[0];
+  if (first) { S.path = [{ sid: first }]; openSheet(first, true); }
+  render(); scheduleLive(); scheduleNetCheck();
+}
+async function start(){
+  buildPalette(); setTool('select'); applyView(); render();
+  let db = null;
+  const t0 = Date.now();
+  while (!(window.claude && typeof window.claude.use === 'function') && Date.now() - t0 < CONNECT_WAIT_MS) await sleep(100);
+  if (window.claude && typeof window.claude.use === 'function') { try { db = await window.claude.use('db'); } catch (e) { db = null; } }
+  if (!db) {
+    S.mode = 'local';
+    const d = loadLocal();
+    if (d) { S.base = d.base; S.work = d.work; } else useUnits(sampleUnits(), false);
+    S.started = true; finishStart();
+    toast('The project database is not available here. The circuit stays in this browser only.');
+    return;
+  }
+  S.db = db; S.mode = 'db';
+  try {
+    const user = await window.claude.use('user');
+    if (user && typeof user.can === 'function') { const c = await user.can('data.write'); if (c === false) S.canWrite = false; }
+    if (user && typeof user.id === 'function') { const id = await user.id(); if (typeof id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,200}$/.test(id)) S.uid = id; }
+  } catch (e) { /* no user capability: the page still works */ }
+  render();
+  subscribe();
+}
+
+/* ---------- top bar ---------- */
+$('#title').onchange = e => { if (!S.work.project) return; S.work.project.title = e.target.value.trim().slice(0, 80); changed(); };
+$('#btnSave').onclick = save;
+$('#btnUndo').onclick = () => undoRedo(false);
+$('#btnRedo').onclick = () => undoRedo(true);
+$('#btnModels').onclick = modelsDialog;
+$('#btnAna').onclick = analysisDialog;
+$('#btnExport').onclick = exportDialog;
+$('#btnNewSheet').onclick = () => newSheet();
+$('#btnCopyNet').onclick = () => copyText($('#netText').textContent);
+$('#btnSide').onclick = () => document.body.classList.toggle('side');
+$('#btnTheirs').onclick = () => { for (const [k, r] of S.conflicts) { setUnit('base', k, clone(r)); setUnit('work', k, clone(r)); } S.conflicts.clear(); S.sel.clear(); afterRemote(); };
+$('#btnMine').onclick = () => { for (const [k, r] of S.conflicts) setUnit('base', k, clone(r)); S.conflicts.clear(); render(); toast('Your version stays. Save to write it over the other revision.'); };
+const mq = window.matchMedia('(max-width:900px)');
+const narrow = () => { $('#btnSide').hidden = !mq.matches; };
+mq.addEventListener ? mq.addEventListener('change', narrow) : null; narrow();
+window.addEventListener('beforeunload', e => { if (dirtyKeys().length && S.mode === 'db') { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('resize', () => applyView());
+// For tests and for Claude in a browser: read-only access to the state.
+window.miniSpice = { version: VERSION, state: () => clone({ mode: S.mode, base: S.base, work: S.work, cur: S.cur, dirty: dirtyKeys(), conflicts: [...S.conflicts.keys()], sel: [...S.sel], path: S.path }),
+  netlist: () => C.makeNetlist(S.work),
+  setView: (x, y, z) => { S.view = { x, y, z }; applyView(); },
+  toScreen: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + S.view.x + x * S.view.z * G, r.top + S.view.y + y * S.view.z * G]; } };
+start();
+})();
+</script>
+</body>
+</html>

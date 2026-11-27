@@ -1,0 +1,5 @@
+{
+ "ok": true,
+ "text": "* Naming: T-junctions, crossings, labels ??\n* mini-spice netlist, algorithm 1\n* top sheet: MAIN\n\n* sheet MAIN\nC1 N2 N2 1u\nI1 N3 N4 DC 1m\nL1 N5 0 1m\nR1 N6 A 1\nR2 A TP 2\nR3 TP TP 3\nR10 N7 N6 10\nV1 N8 N9 PULSE(0 5 0 1n 1n 1u 2u)\n\n.end\n",
+ "errors": []
+}

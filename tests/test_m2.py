@@ -53,7 +53,7 @@ async def main():
         await pg.evaluate("__ccreate('sheets/s_extra', { schema: 1, name: 'EXTRA', parts: [{ ref: 'R1', type: 'R', x: 0, y: 0, value: '1k' }], changeset: 'cs1' })")
         await pg.evaluate(f"""__cs('cs1', {{ n: 1, summary: 'Change the **gain** to `-4.7`', units: [
             {{ unit: 'sheets/s_amp', op: 'edit', baseRev: 1, newRev: {r_amp} }}, {{ unit: 'sheets/s_extra', op: 'create', baseRev: 0, newRev: 1 }}],
-            tests: {{ state: 'passed', command: 'ngspice -b amp.cir', log: 'ok' }}, open: ['Check the load'], untested: ['Real op-amp'] }})""")
+            tests: {{ state: 'passed', command: 'ngspice -b amp.cir', log: 'ok' }}, open: ['Check the load'], untested: ['Real op-amp'], notes: ['Claude note: keep R2 high'] }})""")
         await pg.wait_for_timeout(300)
         check('Activity button shows a dot for a new changeset', await pg.locator('#btnActivity.dot-after').count() == 1)
         await open_activity(pg)
@@ -88,7 +88,8 @@ async def main():
         cs1 = await pg.evaluate("__get('changesets/cs1')")
         check('undo restores the edited sheet as a new revision', [q for q in amp['parts'] if q['ref'] == 'R2'][0]['value'] == '100k' and amp['rev'] == r_amp + 1, amp['rev'])
         check('undo deletes the created sheet and keeps its history', not await pg.evaluate("__get('sheets/s_extra')") and 1 in await pg.evaluate("__hist('sheets/s_extra')"))
-        check('changeset state is undone, without notes', cs1['state'] == 'undone' and cs1.get('notes') == [], cs1.get('notes'))
+        check('changeset state is undone, undo notes are empty', cs1['state'] == 'undone' and cs1.get('undoNotes') == [], cs1.get('undoNotes'))
+        check('undo keeps the notes of Claude', cs1.get('notes') == ['Claude note: keep R2 high'], cs1.get('notes'))
         check('result dialog says all records were undone', 'All records were undone' in await pg.locator('#mdB').inner_text())
         await close_md(pg)
         await pg.wait_for_timeout(2000)
@@ -109,7 +110,8 @@ async def main():
         await pg.wait_for_timeout(500)
         cs2 = await pg.evaluate("__get('changesets/cs2')")
         r1 = [q for q in (await pg.evaluate("__get('sheets/s_amp')"))['parts'] if q['ref'] == 'R1'][0]
-        check('undo skips the changed record and adds a note', r1['value'] == '33k' and cs2['state'] == 'undone' and len(cs2['notes']) == 1, cs2.get('notes'))
+        check('undo skips the changed record and keeps the state applied', r1['value'] == '33k' and cs2['state'] == 'applied' and 'undoNotes' not in cs2, cs2)
+        check('the dialog says that no record was undone', 'No record was undone' in await pg.locator('#mdB').inner_text() and 'changed later' in await pg.locator('#mdB').inner_text())
         await close_md(pg)
 
         # ---------- undo is refused for a stale state and with local edits ----------
@@ -156,6 +158,97 @@ async def main():
         check('undo of a delete restores the sheet with the next revision', tmp and tmp['name'] == 'TMP' and tmp['rev'] == drev + 1, tmp)
         await close_md(pg)
 
+        # ---------- a failed write keeps the changeset applied ----------
+        b6 = (await pg.evaluate("__get('sheets/s_amp')"))['rev']
+        n6 = await pg.evaluate("__cw('sheets/s_amp', r => { r.parts.find(p => p.ref === 'R1').value = '12k'; }, 'cs6')")
+        await pg.evaluate(f"__cs('cs6', {{ n: 6, summary: 'R1 12k', units: [{{ unit: 'sheets/s_amp', op: 'edit', baseRev: {b6}, newRev: {n6} }}] }})")
+        await pg.wait_for_timeout(300)
+        await pg.evaluate("window.__failWrite = p => p === 'sheets/s_amp'")
+        await open_activity(pg)
+        await review(pg, 'cs6')
+        await pg.locator('#mdB button:has-text("Undo this changeset")').click()
+        await pg.locator('#mdB button:has-text("Undo")').first.click()
+        await pg.wait_for_timeout(500)
+        await pg.evaluate("window.__failWrite = null")
+        cs6 = await pg.evaluate("__get('changesets/cs6')")
+        r1 = [q for q in (await pg.evaluate("__get('sheets/s_amp')"))['parts'] if q['ref'] == 'R1'][0]
+        check('a failed undo write keeps the state applied', cs6['state'] == 'applied' and r1['value'] == '12k' and 'not undone' in await pg.locator('#mdT').inner_text(), cs6)
+        await close_md(pg)
+        await open_activity(pg)
+        await review(pg, 'cs6')
+        check('after a failed undo the undo button is still there', await pg.locator('#mdB button:has-text("Undo this changeset")').count() == 1)
+        await close_md(pg)
+
+        # ---------- several entries for one record go back to the first state ----------
+        m0 = await pg.evaluate("__get('sheets/s_main')")
+        r3_0 = [q for q in m0['parts'] if q['ref'] == 'R3'][0]['value']
+        e1 = await pg.evaluate("__cw('sheets/s_main', r => { r.parts.find(p => p.ref === 'R3').value = '1k'; }, 'cs8')")
+        e2 = await pg.evaluate("__cw('sheets/s_main', r => { r.parts.find(p => p.ref === 'R3').value = '2k'; }, 'cs8')")
+        await pg.evaluate(f"""__cs('cs8', {{ n: 8, summary: 'R3 twice', units: [{{ unit: 'sheets/s_main', op: 'edit', baseRev: {m0['rev']}, newRev: {e1} }},
+            {{ unit: 'sheets/s_main', op: 'edit', baseRev: {e1}, newRev: {e2} }}] }})""")
+        await pg.wait_for_timeout(300)
+        await open_activity(pg)
+        check('two entries for one record show as one chip', await pg.locator('#alist .acard[data-cs="cs8"] .chips .chip').count() == 1)
+        await review(pg, 'cs8')
+        await pg.locator('#mdB button:has-text("Undo this changeset")').click()
+        await pg.locator('#mdB button:has-text("Undo")').first.click()
+        await pg.wait_for_timeout(500)
+        r3 = [q for q in (await pg.evaluate("__get('sheets/s_main')"))['parts'] if q['ref'] == 'R3'][0]['value']
+        check('undo of two entries restores the first state', r3 == r3_0 and (await pg.evaluate("__get('changesets/cs8')"))['state'] == 'undone', (r3, r3_0))
+        await close_md(pg)
+
+        # ---------- undo does not restore a sheet whose name is used now ----------
+        d7 = await pg.evaluate("__cdel('sheets/s_tmp')")
+        await pg.evaluate("__ccreate('sheets/s_tmp2', { schema: 1, name: 'TMP', parts: [] })")
+        await pg.evaluate(f"__cs('cs7', {{ n: 7, summary: 'Delete TMP', units: [{{ unit: 'sheets/s_tmp', op: 'delete', baseRev: {d7} }}] }})")
+        await pg.wait_for_timeout(300)
+        await open_activity(pg)
+        await review(pg, 'cs7')
+        await pg.locator('#mdB button:has-text("Undo this changeset")').click()
+        await pg.locator('#mdB button:has-text("Undo")').first.click()
+        await pg.wait_for_timeout(500)
+        check('undo of a delete skips a name that is in use', not await pg.evaluate("__get('sheets/s_tmp')") and 'is used by another' in await pg.locator('#mdB').inner_text())
+        await close_md(pg)
+
+        # ---------- review compares the full model text ----------
+        t1 = '.model BIG D(IS=1n)\n' + ''.join(f'* comment line {i:04d}\n' for i in range(300))
+        t2 = t1.replace('* comment line 0299', '* changed at the end')
+        await pg.evaluate("(t => __ccreate('models/m_big', { name: 'BIG', kind: 'model', text: t, license: 'MIT' }))", t1)
+        await pg.evaluate("(t => __cw('models/m_big', r => { r.text = t; }, 'cs9'))", t2)
+        await pg.evaluate("__cs('cs9', { n: 9, summary: 'Model text', units: [{ unit: 'models/m_big', op: 'edit', baseRev: 1, newRev: 2 }] })")
+        await pg.wait_for_timeout(300)
+        await open_activity(pg)
+        await review(pg, 'cs9')
+        md = await pg.locator('#mdB').inner_text()
+        check('review shows a model change after character 4000', len(t1) > 4000 and '+ * changed at the end' in md and 'No difference' not in md, md[:200])
+        await close_md(pg)
+
+        # ---------- a dialog closed during the undo is not overwritten ----------
+        b10 = (await pg.evaluate("__get('sheets/s_amp')"))['rev']
+        n10 = await pg.evaluate("__cw('sheets/s_amp', r => { r.parts.find(p => p.ref === 'R1').value = '15k'; }, 'cs10')")
+        await pg.evaluate(f"__cs('cs10', {{ n: 10, summary: 'R1 15k', units: [{{ unit: 'sheets/s_amp', op: 'edit', baseRev: {b10}, newRev: {n10} }}] }})")
+        await pg.wait_for_timeout(300)
+        await open_activity(pg)
+        await review(pg, 'cs10')
+        await pg.evaluate("window.__slowGet = 300")
+        await pg.locator('#mdB button:has-text("Undo this changeset")').click()
+        await pg.locator('#mdB button:has-text("Undo")').first.click()
+        await pg.keyboard.press('Escape')
+        await pg.locator('#btnModels').click()
+        await pg.wait_for_timeout(2500)
+        await pg.evaluate("window.__slowGet = 0")
+        check('the undo result does not replace another dialog', await pg.locator('#mdT').inner_text() == 'User models' and 'Changeset undone' in await pg.locator('#toast').inner_text())
+        await close_md(pg)
+
+        # ---------- a changeset with too many records cannot be undone ----------
+        await pg.evaluate("__cs('cs11', { n: 11, summary: 'Many', units: Array.from({ length: 201 }, (_, i) => ({ unit: 'sheets/s_x' + i, op: 'edit', baseRev: 1, newRev: 2 })) })")
+        await pg.wait_for_timeout(300)
+        await open_activity(pg)
+        await review(pg, 'cs11')
+        check('a changeset with more than 200 records is shown cut and has no undo', 'more than 200 records' in await pg.locator('#mdB').inner_text()
+              and await pg.locator('#mdB button:has-text("Undo this changeset")').count() == 0)
+        await close_md(pg)
+
         # ---------- incorrect entries, proposals and hostile text ----------
         await pg.evaluate("""__cs('cs5', { n: 5, state: 'proposed', summary: 'Proposal', units: [{ unit: 'sheets/s_main', op: 'edit', baseRev: 1 },
             { unit: 'sheets/../x', op: 'edit', baseRev: 1 }, { unit: 'constructor', op: 'constructor', baseRev: 0 }] })""")
@@ -179,8 +272,10 @@ async def main():
         await pg.locator('#sheetList li[data-sid="s_amp"] [data-a="hist"]').click()
         await pg.wait_for_timeout(400)
         rows = await pg.locator('#mdB .hrow').count()
-        check('history lists at most 5 revisions', 1 <= rows <= 5, rows)
         hist = await pg.evaluate("__hist('sheets/s_amp')")
+        shown = await pg.locator('#mdB .hrow').all_inner_texts()
+        check('history lists each kept revision, newest first', rows == len(hist) and 1 <= rows <= 5 and all(t.startswith(f'rev {r} ') for t, r in zip(shown, sorted(hist, reverse=True))), (hist, shown))
+        hist = sorted(hist)
         await pg.locator(f'#mdB [data-v="cmp:{hist[0]}"]').click()
         await pg.wait_for_timeout(200)
         check('compare shows a table of changes', await pg.locator('#mdB table.dtab tr').count() >= 2 and f'rev {hist[0]}' in await pg.locator('#mdT').inner_text())
@@ -188,7 +283,8 @@ async def main():
         await pg.wait_for_timeout(200)
         st = await T.state(pg)
         old = await pg.evaluate(f"__get('history/s_amp@{hist[0]}').record")
-        same = [q.get('value') for q in st['work']['sheets']['s_amp']['parts']] == [q.get('value') for q in old['parts']]
+        meta = ('rev', 'by', 'at', 'changeset', 'byUser')
+        same = {k: v for k, v in st['work']['sheets']['s_amp'].items() if k not in meta} == {k: v for k, v in old.items() if k not in meta}
         check('restore puts the old revision as an unsaved edit', 'sheets/s_amp' in st['dirty'] and same)
         await pg.keyboard.press('Control+z')
         await pg.wait_for_timeout(100)

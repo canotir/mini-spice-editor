@@ -35,6 +35,9 @@ If the database is not available, the page starts in browser-only mode. The stat
 | `Delete` | Delete the selection |
 | `Ctrl+Z`, `Ctrl+Y` | Undo, redo (local edits of the sheet) |
 | `Ctrl+S` | Save |
+| Two-finger scroll, mouse wheel | Move the view. `Shift` + wheel moves it sideways. |
+| Pinch, `Ctrl` + wheel, `+` `-` | Zoom |
+| Right or middle button drag, arrow keys | Move the view |
 
 - Double-click a sheet block to open its sheet. The sheet path in the top bar goes back up.
 - Values accept SI prefixes: `4k7`, `10k`, `100n`, `2.2u`, `1M` (mega), `10m` (milli).

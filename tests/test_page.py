@@ -171,6 +171,37 @@ async def main():
         await pg.keyboard.press('Control+z')
         await pg.wait_for_timeout(100)
 
+        # ---------- trackpad and mouse: scroll pans, pinch zooms ----------
+        await fixed_view(pg)
+        sx, sy = await pg.evaluate('miniSpice.toScreen(20, 20)')
+        await pg.mouse.move(sx, sy)
+        await pg.mouse.wheel(30, 50)
+        await pg.wait_for_timeout(100)
+        v = (await state(pg))['view']
+        check('two-finger scroll pans the view and keeps the zoom', (v['x'], v['y'], v['z']) == (30, -10, 1.5), v)
+        w0 = await pg.evaluate('miniSpice.toScreen(20, 20)')
+        await pg.mouse.move(w0[0], w0[1])
+        await pg.keyboard.down('Control')
+        await pg.mouse.wheel(0, -20)
+        await pg.keyboard.up('Control')
+        await pg.wait_for_timeout(100)
+        v = (await state(pg))['view']
+        w1 = await pg.evaluate('miniSpice.toScreen(20, 20)')
+        check('pinch (Ctrl + wheel) zooms in around the pointer', v['z'] > 1.5 and abs(w1[0] - w0[0]) < 1 and abs(w1[1] - w0[1]) < 1, (v, w0, w1))
+        await pg.keyboard.down('Shift')
+        await pg.mouse.wheel(0, 40)
+        await pg.keyboard.up('Shift')
+        await pg.wait_for_timeout(100)
+        v2 = (await state(pg))['view']
+        check('Shift + wheel pans sideways', v2['x'] == v['x'] - 40 and v2['y'] == v['y'], (v, v2))
+        await pg.evaluate("""(() => { const cv = document.getElementById('cv'); const ev = (t, sc) => { const e = new Event(t, { cancelable: true }); e.scale = sc; e.clientX = 400; e.clientY = 300; cv.dispatchEvent(e); };
+          ev('gesturestart', 1); ev('gesturechange', 2); ev('gestureend', 2); })()""")
+        v3 = (await state(pg))['view']
+        check('Safari pinch gesture zooms', abs(v3['z'] - min(8, v2['z'] * 2)) < 1e-9, (v2, v3))
+        await pg.keyboard.press('-')
+        check('minus key zooms out', abs((await state(pg))['view']['z'] - v3['z'] / 1.25) < 1e-9)
+        await fixed_view(pg)
+
         # ---------- hierarchy: open a block, sheet path ----------
         await click_world(pg, 16, 8, dbl=True)            # block X1
         await pg.wait_for_timeout(200)

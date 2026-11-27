@@ -13,6 +13,7 @@
 - History dialog for each sheet: the last 5 revisions, compare with the current sheet, restore as an unsaved edit.
 - Restore of a deleted sheet from the history. The revision numbers continue.
 - Compare button in the conflict bar.
+- Trackpad support: two-finger scroll moves the view, pinch zooms (also Safari gestures). `Ctrl` + wheel and the keys `+` `-` zoom.
 - Tests: `tests/test_m2.py` (38 checks).
 
 ### Not yet present

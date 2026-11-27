@@ -4,7 +4,12 @@
 
 mini-spice is a schematic editor in one HTML file. It runs as a claude.ai artifact with a project database. The page keeps a hierarchical schematic and a SPICE netlist in the database. Claude reads and edits both. mini-spice is a jelk package.
 
-Status: version 0.1.0, not released yet (milestones M1 to M3). The specification is the doc "mini-spice: specification v0.1".
+You can use mini-spice in two modes:
+
+- **Claude artifact mode.** Publish the page as an artifact on claude.ai with a project database. Then you and Claude work on the same circuit: Claude reads the netlist, changes sheets, and replies to your comments. Refer to [Installation](#installation).
+- **Browser-only mode.** Open `artifact/index.html` in a browser. The circuit stays in the storage of your browser, and Claude cannot read it.
+
+Status: version 0.1.0, not released yet (milestones M1 to M3). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
 
 ## Screenshots
 
@@ -166,10 +171,27 @@ Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value v
 
 To install the skill, see [Installation](#installation). The skill uses only release tags (`vX.Y.Z`). `claude/integration.md` tells Claude how to read and change a project.
 
+## Limits
+
+- mini-spice does not simulate. Claude can simulate the netlist with ngspice in its workspace in a later version (M5). Until then, run the exported `.cir` file in ngspice or LTspice yourself.
+- The built-in models are generic textbook models, not data of real parts.
+- Global nets other than ground, op-amps with supply pins and parameters for subcircuits are not available yet.
+- Browser-only mode keeps the circuit in the local storage of one browser. Other devices cannot see it. Export the netlist to keep a copy.
+
+## Disclaimer
+
+mini-spice is an independent hobby project. It is not affiliated with, sponsored by or endorsed by Anthropic, the ngspice project or Analog Devices. LTspice is a trademark of Analog Devices, Inc. mini-spice does not contain code or models from ngspice or LTspice.
+
 ## License
 
-MIT. See `LICENSE` and `NOTICE.md`.
+MIT. Refer to [LICENSE](LICENSE). The page uses no external code, fonts or images. Refer to [NOTICE.md](NOTICE.md).
 
 ## AI disclosure
 
-Claude (Anthropic) wrote the specification, the code and the tests of this version with the owner. All AI output is a draft. Examine it before use. Commits with AI support have the trailer `Assisted-by: Claude (Anthropic)`.
+This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human.
+
+- Claude (Anthropic) wrote most of the specification, the code, the tests and the documentation.
+- A human specified the requirements, tested the editor and examined the result.
+- Claude made the screenshots automatically with a headless browser. They show sample content. They are not edited.
+- Commits with AI support have the trailer `Assisted-by: Claude (Anthropic)`.
+- Examine the code and the netlists before you use them for important work.

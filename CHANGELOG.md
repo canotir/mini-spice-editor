@@ -4,13 +4,13 @@
 
 ## 0.1.0 (not released yet)
 
-The first version. It contains the milestones M1 and M2 of the specification, the skill and the integration doc.
+The first version. It contains the milestones M1 to M3 of the specification, the skill and the integration doc.
 
 ### Added
 
 - Schematic editor in one HTML file: grid canvas, parts R, C, L, D, LED, NPN, PNP, NMOS, PMOS, op-amp, V and I sources, ground, net labels, ports and sheet blocks.
 - Hierarchy: child sheets become subcircuits. Open a block with a double click. Sheet path in the top bar.
-- Wires with automatic corners. Moved parts drag their wires, labels and grounds.
+- Wires with automatic corners. Moving, turning and mirroring a part keep its connections: wires stretch, labels and grounds go with the pins, and a pin in the middle of a wire gets a new wire.
 - Trackpad support: two-finger scroll moves the view, pinch zooms (also Safari gestures). `Ctrl` + wheel and the keys `+` `-` zoom.
 - Netlist algorithm 1 (spec section 5) in the page and in `claude/netlist.py`, with the same output.
 - Database sync: units `meta/project`, `sheets/*`, `models/*`, history of 5 revisions, record `netlist/main` with `sources`.
@@ -23,11 +23,12 @@ The first version. It contains the milestones M1 and M2 of the specification, th
 - Review of a changeset: a table of changes for each record and the difference of the netlist. "Show on sheet" draws a dashed outline around the changed parts.
 - Undo of a changeset. The page reads all records first and checks the names of the result. Then it writes the old revisions back as new revisions, marked `changeset: "undo:<cid>"`. It skips records that changed later. The state becomes "undone" only if a record was undone and no write failed. Undo messages go to `undoNotes`.
 - History dialog for each sheet: the last 5 revisions, compare with the current sheet, restore as an unsaved edit. Restore of a deleted sheet from the history.
+- Comments on parts, named nets and points (M3): markers on the sheet, a comments panel with filters and sort, replies, edit, resolve, reopen, delete, "waiting for you" and "waiting for Claude". Changesets can name the comments that Claude worked on.
 - Skill `/mini-spice` (`skill/SKILL.md`) with the commands new, update, open, list, netlist and update-skill.
 - `claude/integration.md`: the rules for Claude in a mini-spice project.
 - Screenshots in the README, made by `tests/make_screenshots.py`.
-- Tests: netlist fixtures (page and Python), `tests/test_page.py` (60 checks), `tests/test_m2.py` (58 checks), `tests/test_package.py` (19 checks).
+- Tests: netlist fixtures (page and Python), `tests/test_page.py` (65 checks), `tests/test_m2.py` (58 checks), `tests/test_m3.py` (47 checks), `tests/test_package.py` (19 checks).
 
 ### Not yet present
 
-- Comments (M3), locks and apply or reject of proposals (M4), simulation results (M5). The page shows proposals, but cannot apply them yet.
+- Locks and apply or reject of proposals (M4), simulation results (M5). The page shows proposals, but cannot apply them yet.

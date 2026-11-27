@@ -124,7 +124,30 @@ pre.diff span{display:block} pre.diff .a,td.a{color:var(--wire)} pre.diff .d,td.
 .hrow{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
 #btnActivity.dot-after::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle}
 #cv .hl{fill:none;stroke:var(--warn);stroke-width:.2;stroke-dasharray:.5 .3}
-@media (max-width:900px){ main{grid-template-columns:54px 1fr} #side{display:none} body.side #side{display:flex;position:fixed;right:0;top:0;bottom:0;width:min(330px,90vw);z-index:15} }
+#cpanel{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:8px 10px;min-height:0}
+main.cm-open{grid-template-columns:62px 1fr 340px 330px}
+#cpanel[hidden]{display:none}
+#cpanel .chdr{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+#cpanel .cfilter{display:flex;gap:4px;margin:4px 0}
+#cpanel .cfilter button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.csheet{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:10px 0 2px}
+.ccard{border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:6px 0}
+.ccard.res{opacity:.7}
+.ccard.flash{outline:2px solid var(--accent)}
+.ccard .chead{display:flex;gap:6px;align-items:baseline;cursor:pointer}
+.ccard .reply{border-left:2px solid var(--line);padding-left:8px;margin:6px 0 0 4px}
+.ccard .reply.claude{border-left-color:var(--accent)}
+.ccard textarea{width:100%;min-height:70px;font:inherit}
+.chip.k-bug{color:var(--danger);border-color:var(--danger)} .chip.p-high{color:var(--danger)} .chip.wait-you{color:var(--warn);border-color:var(--warn)} .chip.wait-claude{color:var(--accent)}
+#btnComments .cnt{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:17px;text-align:center}
+#btnComments.you .cnt{background:var(--warn)}
+#btnComments[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+#cv .cmark{cursor:pointer}
+#cv .cmark path{fill:var(--accent);stroke:none}
+#cv .cmark.you path{fill:var(--warn)}
+#cv .cmark.flash path{fill:var(--danger)}
+#cv .cmark text{fill:#fff;font-size:.85px;font-weight:700}
+@media (max-width:900px){ main{grid-template-columns:54px 1fr} main.cm-open{grid-template-columns:54px 1fr min(340px,60vw)} #side{display:none} body.side #side{display:flex;position:fixed;right:0;top:0;bottom:0;width:min(330px,90vw);z-index:15} }
 </style>
 </head>
 <body>
@@ -139,6 +162,7 @@ pre.diff span{display:block} pre.diff .a,td.a{color:var(--wire)} pre.diff .d,td.
     <button id="btnAna" title="Analyses">Analysis</button>
     <button id="btnModels" title="User models">Models</button>
     <button id="btnActivity" title="Changes by Claude: review and undo">Activity</button>
+    <button id="btnComments" title="Comments" aria-pressed="false">Comments</button>
     <button id="btnExport" title="Export the netlist, a BOM or the sheet">Export</button>
     <button id="btnSide" title="Show the side panel" hidden>Panel</button>
     <button id="btnSave" class="primary" title="Save (Ctrl+S)">Save</button>
@@ -159,6 +183,15 @@ pre.diff span{display:block} pre.diff .a,td.a{color:var(--wire)} pre.diff .d,td.
       </svg>
       <div id="empty" hidden></div>
     </section>
+    <aside id="cpanel" hidden aria-label="Comments">
+        <div class="chdr"><b>Comments</b><span style="flex:1"></span><button id="btnCmClose" title="Close the comments">×</button></div>
+        <div class="cfilter"><button data-f="open">Open</button><button data-f="resolved">Resolved</button><button data-f="all">All</button></div>
+        <div class="btns" style="margin:4px 0 6px">
+          <select id="cKind" aria-label="Filter by kind"><option value="all">All kinds</option><option value="note">Notes</option><option value="question">Questions</option><option value="bug">Bugs</option><option value="todo">To-dos</option><option value="idea">Ideas</option><option value="you">Waiting for you</option></select>
+          <select id="cSort" aria-label="Sort"><option value="pos">By sheet</option><option value="new">Newest first</option><option value="prio">By priority</option></select>
+        </div>
+        <div id="clist"></div>
+      </aside>
     <aside id="side">
       <section id="inspSec"><h3>Inspector</h3><div id="insp"></div></section>
       <section id="sheetSec"><h3>Sheets<span class="sp"></span><button id="btnRestoreSheet" title="Restore a deleted sheet from the history">Restore</button><button id="btnNewSheet" title="New sheet">New</button></h3><ul id="sheetList"></ul></section>
@@ -820,6 +853,7 @@ const S = {
   work: { project: null, sheets: {}, models: {} },    // working copies
   conflicts: new Map(), netRec: null, loaded: { project: false, sheets: false, models: false }, started: false,
   changesets: [], activityOpen: null, hl: null, seenCsMem: '',
+  comments: [], cm: { filter: 'open', kind: 'all', sort: 'pos', replying: null, editing: null, flash: null, loaded: false },
   cur: null, path: [], tool: 'select', ghost: { rot: 0, mirror: false, sheet: null }, sel: new Set(), lit: null,
   view: { x: 80, y: 60, z: 2.2 }, undo: {}, redo: {}, wire: null, drag: null, busy: 0, pointer: null,
 };
@@ -932,9 +966,10 @@ const TOOLS = [
   ['select', 'Select', 'Esc'], ['wire', 'Wire', 'W'], null,
   ['R', 'R', 'R'], ['C', 'C', 'C'], ['L', 'L', 'L'], ['D', 'Diode', 'D'], ['LED', 'LED', ''], ['NPN', 'NPN', 'Q'], ['PNP', 'PNP', ''],
   ['NMOS', 'NMOS', 'M'], ['PMOS', 'PMOS', ''], ['OPAMP', 'Op-amp', 'U'], ['V', 'V source', 'V'], ['I', 'I source', 'I'], null,
-  ['label', 'Label', 'N'], ['ground', 'Ground', 'G'], ['port', 'Port', 'P'], ['block', 'Block', 'B'],
+  ['label', 'Label', 'N'], ['ground', 'Ground', 'G'], ['port', 'Port', 'P'], ['block', 'Block', 'B'], null,
+  ['comment', 'Comment', 'K'],
 ];
-const KEYS = { Escape: 'select', w: 'wire', r: 'R', c: 'C', l: 'L', d: 'D', q: 'NPN', m: 'NMOS', u: 'OPAMP', v: 'V', i: 'I', n: 'label', g: 'ground', p: 'port', b: 'block' };
+const KEYS = { Escape: 'select', w: 'wire', r: 'R', c: 'C', l: 'L', d: 'D', q: 'NPN', m: 'NMOS', u: 'OPAMP', v: 'V', i: 'I', n: 'label', g: 'ground', p: 'port', b: 'block', k: 'comment' };
 function buildPalette(){
   const pal = $('#palette');
   for (const t of TOOLS) {
@@ -951,12 +986,14 @@ function buildPalette(){
     else if (id === 'label') { el('path', { d: 'M-3.5 1.5H3.5' }, g); el('text', { x: -2.6, y: .6, style: 'font-size:2.2px;stroke:none;fill:currentColor' }, g, 'NET'); }
     else if (id === 'port') el('path', { d: 'M-3 -1H1.5L3 0L1.5 1H-3Z' }, g);
     else if (id === 'block') el('path', { d: 'M-2.5 -2.5H2.5V2.5H-2.5ZM-3.5 -1H-2.5M-3.5 1H-2.5M2.5 0H3.5' }, g);
+    else if (id === 'comment') el('path', { d: 'M-3 -2.2H3V1.2H-.6L-2 2.4V1.2H-3Z' }, g);
     el('span', null, b, name);
     b.onclick = () => { b.blur(); setTool(id); };
   }
 }
 function setTool(id){
   if (id !== 'select' && !editable()) { toast('Editing is off: ' + modeText()); return; }
+  if (id === 'comment' && !commentsAvailable()) return;
   if (id === 'block') {
     pickSheet(sid => { S.tool = 'block'; S.ghost = { rot: 0, mirror: false, sheet: sid }; finishTool(); });
     return;
@@ -1000,7 +1037,7 @@ function undoRedo(redo){
 function changed(){ render(); scheduleLive(); if (S.mode === 'local') persistLocal(false); }
 
 /* ---------- rendering ---------- */
-function render(){ renderTop(); renderItems(); renderOver(); renderGhost(); renderSide(); renderBanner(); renderConflict(); renderStatus(); }
+function render(){ renderTop(); renderItems(); renderOver(); renderGhost(); renderSide(); renderBanner(); renderConflict(); renderStatus(); scheduleComments(); }
 function renderTop(){
   const t = $('#title');
   if (document.activeElement !== t) t.value = S.work.project ? (S.work.project.title || '') : '';
@@ -1122,6 +1159,7 @@ function renderItems(){
   (s.ports || []).forEach((o, i) => o && drawPort(o, i, L));
   for (const [x, y] of junctions(s)) el('circle', { class: 'junc', cx: x, cy: y, r: .32 }, L);
   drawHighlight(L, s);
+  drawCommentMarkers(L, s);
   renderLit();
 }
 function renderLit(){
@@ -1264,6 +1302,7 @@ function renderInspector(){
   const r = el('div', { class: 'btns' }, box);
   if (t !== 'w') el('button', { disabled: !editable() }, r, 'Turn').onclick = () => rotateSel();
   if (t === 'p' && o.type !== 'SHEET') el('button', { disabled: !editable() }, r, 'Mirror').onclick = () => mirrorSel();
+  if (S.mode === 'db' && S.canWrite && t !== 'g') el('button', { 'data-a': 'comment' }, r, 'Comment').onclick = () => openComposer(anchorAt(t + ':' + i, t === 'w' ? o.a : [o.x, o.y]));
   el('button', { class: 'danger', disabled: !editable() }, r, 'Delete').onclick = () => deleteSel();
 }
 function renderSheets(){
@@ -1516,6 +1555,9 @@ cv.addEventListener('pointerdown', e => {
   const w = toWorld(e), p = snap(w);
   if (e.button === 1 || e.button === 2) { panning = { x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y }; return; }
   if (e.button !== 0 || !sheet()) return;
+  const mk = e.target.closest && e.target.closest('[data-cmk]');
+  if (mk) { showComment(mk.getAttribute('data-cmk')); return; }
+  if (S.tool === 'comment') { openComposer(anchorAt(hitKey(e), p)); return; }
   const t = performance.now();
   const dbl = !!lastDown && t - lastDown.t < 450 && Math.abs(e.clientX - lastDown.x) < 5 && Math.abs(e.clientY - lastDown.y) < 5;
   lastDown = dbl ? null : { t, x: e.clientX, y: e.clientY };
@@ -1924,6 +1966,7 @@ function subscribe(){
   }, lost);
   col('sheets'); col('models');
   db.collection('changesets').onSnapshot(applyChangesets, () => {});
+  db.collection('comments').onSnapshot(applyComments, () => {});
   db.doc('netlist/main').onSnapshot(s => { S.netRec = s.exists ? (s.data() || null) : null; renderStatus(); scheduleNetCheck(); }, () => {});
 }
 function persistLocal(saved){
@@ -2224,6 +2267,8 @@ function activityDialog(){
         }
         const lst = (label, arr) => { if (!arr.length) return; const d = el('div', { class: 'hint' }, card, label + ': '); const ul = el('ul', null, d); for (const x of arr) el('li', null, ul, x); };
         lst('Open points', listOf(v.open)); lst('Not tested', listOf(v.untested)); lst('Notes from Claude', listOf(v.notes)); lst('Notes from the undo', listOf(v.undoNotes));
+        const cn = Array.isArray(v.comments) ? v.comments.filter(x => Number.isInteger(x) && x > 0).slice(0, 50) : [];
+        if (cn.length) el('div', { class: 'hint' }, card, 'Comments: ' + cn.map(x => '#' + x).join(', '));
         const r = el('div', { class: 'btns' }, card);
         el('button', { 'data-ra': 'review' }, r, 'Review').onclick = () => reviewDialog(id);
       }
@@ -2511,6 +2556,286 @@ function conflictCompare(){
   }, true);
 }
 
+/* ---------- M3: comments on parts, nets and points ---------- */
+const CM_KINDS = { note: 'Note', question: 'Question', bug: 'Bug', todo: 'To-do', idea: 'Idea' };
+const CM_PRIOS = { high: 'High', normal: 'Normal', low: 'Low' };
+const CM_PRIO_RANK = { high: 0, normal: 1, low: 2 };
+const MAX_COMMENT_CHARS = 20000, MAX_COMMENTS_SHOWN = 1000, MAX_REPLIES_SHOWN = 200, FLASH_MS = 1600;
+const RE_COMMENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const ownKey = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+const cmKind = c => ownKey(CM_KINDS, c.kind) ? c.kind : 'note';
+const cmPrio = c => ownKey(CM_PRIOS, c.priority) ? c.priority : 'normal';
+// A correct anchor: a part reference, a named net, or a grid point (spec 8.3).
+function validAnchor(a){
+  if (!a || typeof a !== 'object') return false;
+  if (a.kind === 'part') return C.validRef(a.ref);
+  if (a.kind === 'net') return C.validNet(a.net) && !C.isGroundName(a.net);
+  if (a.kind === 'point') return Number.isInteger(a.x) && Number.isInteger(a.y) && Math.abs(a.x) <= 10000 && Math.abs(a.y) <= 10000;
+  return false;
+}
+// The page uses only records with a number, a sheet ID, a correct anchor and a text. Others are ignored.
+function applyComments(snap){
+  const list = [];
+  for (const d of snap.docs) {
+    const v = d.data();
+    if (!RE_COMMENT_ID.test(d.id) || !v || typeof v !== 'object' || !Number.isInteger(v.n) || v.n < 1) continue;
+    if (typeof v.sheet !== 'string' || !/^s_[a-z0-9_]{1,32}$/.test(v.sheet) || !validAnchor(v.anchor) || typeof v.text !== 'string') continue;
+    list.push({ ...v, id: d.id });
+    if (list.length >= MAX_COMMENTS_SHOWN) break;
+  }
+  S.comments = list;
+  S.cm.loaded = true;
+  renderCommentButton(); renderItems(); scheduleComments();
+}
+function anchorText(sid, a){
+  const s = S.work.sheets[sid] || S.base.sheets[sid];
+  const where = a.kind === 'part' ? a.ref : a.kind === 'net' ? 'net ' + a.net : 'point (' + a.x + ',' + a.y + ')';
+  return where + ' · sheet ' + (s && s.name || sid);
+}
+// Where the comment is now: { x, y } in grid units, or { gone } / { outdated } with a reason.
+function anchorOf(c){
+  const s = S.work.sheets[c.sheet];
+  if (!s) return { gone: true };
+  const a = c.anchor;
+  if (a.kind === 'part') {
+    const u = a.ref.toUpperCase();
+    const i = (s.parts || []).findIndex(p => p && typeof p.ref === 'string' && p.ref.toUpperCase() === u && C.TYPES[p.type]);
+    if (i < 0) return { outdated: 'the part ' + a.ref + ' is not on the sheet' };
+    const p = s.parts[i];
+    const b = p.type === 'SHEET' ? [0, 0, 8, C.blockShape(S.work.sheets[p.sheet]).h] : BBOX[p.type];
+    const r = rotBox(b, p.rot, p.mirror === true);
+    return { x: p.x + r[2], y: p.y + r[1], key: 'p:' + i };
+  }
+  if (a.kind === 'net') {
+    const u = a.net.toUpperCase();
+    for (const [list, t] of [['labels', 'l'], ['ports', 'o']]) {
+      const i = (s[list] || []).findIndex(o => o && typeof o.name === 'string' && o.name.toUpperCase() === u);
+      if (i >= 0) return { x: s[list][i].x, y: s[list][i].y, key: t + ':' + i };
+    }
+    return { outdated: 'no label or port ' + a.net + ' on the sheet' };
+  }
+  return { x: a.x, y: a.y };
+}
+function drawCommentMarkers(L, s){
+  if (S.mode !== 'db') return;
+  for (const c of S.comments || []) {
+    if (c.sheet !== S.cur || c.status === 'resolved') continue;
+    const a = anchorOf(c);
+    if (a.x === undefined) continue;
+    // a net marker stands left of the label, so it does not cover the label text
+    const mx = c.anchor.kind === 'net' ? a.x - 1.6 : a.x + .4, my = c.anchor.kind === 'net' ? a.y - 1.2 : a.y - .9;
+    const g = el('g', { class: 'cmark' + (c.waitingFor === 'you' ? ' you' : '') + (S.cm.flash === c.id ? ' flash' : ''), 'data-cmk': c.id, transform: 'translate(' + mx + ' ' + my + ')' }, L);
+    el('path', { d: 'M-.9 -.75h1.8a.35 .35 0 0 1 .35 .35v1a.35 .35 0 0 1 -.35 .35h-1l-.6 .55v-.55h-.2a.35 .35 0 0 1 -.35 -.35v-1a.35 .35 0 0 1 .35 -.35z' }, g);
+    el('text', { x: 0, y: .38, 'text-anchor': 'middle' }, g, String(c.n));
+  }
+}
+function renderCommentButton(){
+  const b = $('#btnComments');
+  const open = (S.comments || []).filter(c => c.status !== 'resolved');
+  const you = open.filter(c => c.waitingFor === 'you').length;
+  let cnt = b.querySelector('.cnt');
+  if (open.length) { if (!cnt) cnt = el('span', { class: 'cnt' }, b); cnt.textContent = open.length > 99 ? '99+' : String(open.length); }
+  else if (cnt) cnt.remove();
+  b.classList.toggle('you', you > 0);
+  b.title = open.length ? open.length + ' open comments' + (you ? ', ' + you + ' waiting for you' : '') : 'Comments';
+}
+let cmT = 0;
+function scheduleComments(){ clearTimeout(cmT); cmT = setTimeout(() => { if (!$('#cpanel').hidden) renderComments(); }, 120); }
+function toggleComments(force){
+  const p = $('#cpanel'), on = force ?? p.hidden;
+  const w0 = cv.getBoundingClientRect().width;
+  p.hidden = !on;
+  $('main').classList.toggle('cm-open', on);
+  $('#btnComments').setAttribute('aria-pressed', String(on));
+  // the canvas gets narrower or wider: keep the point in its middle in the middle
+  S.view.x += (cv.getBoundingClientRect().width - w0) / 2;
+  applyView();
+  if (on) renderComments();
+}
+function renderComments(){
+  const box = $('#clist');
+  const all = S.comments || [], open = all.filter(c => c.status !== 'resolved');
+  for (const b of document.querySelectorAll('#cpanel .cfilter button')) {
+    const f = b.dataset.f, n = f === 'open' ? open.length : f === 'resolved' ? all.length - open.length : all.length;
+    b.setAttribute('aria-pressed', String(f === S.cm.filter)); b.textContent = f[0].toUpperCase() + f.slice(1) + ' (' + n + ')';
+  }
+  $('#cKind').value = S.cm.kind; $('#cSort').value = S.cm.sort;
+  // keep text that is being typed in a reply or edit box
+  const drafts = [...box.querySelectorAll('textarea[data-for]')].map(t => ({ id: t.dataset.for, kind: t.dataset.kind, v: t.value, f: document.activeElement === t }));
+  const top = box.scrollTop;
+  box.textContent = '';
+  if (S.mode !== 'db') { el('p', { class: 'hint' }, box, S.mode === 'init' ? 'Connecting…' : 'Comments need the project database. It is not available in browser-only mode.'); return; }
+  const shown = all.filter(c => (S.cm.filter === 'all' || (S.cm.filter === 'open') === (c.status !== 'resolved'))
+    && (S.cm.kind === 'all' || (S.cm.kind === 'you' ? c.status !== 'resolved' && c.waitingFor === 'you' : cmKind(c) === S.cm.kind)));
+  if (!shown.length) {
+    el('p', { class: 'hint' }, box, S.cm.kind !== 'all' ? 'No comments match this filter.' : S.cm.filter === 'resolved' ? 'No resolved comments.'
+      : 'No open comments. Press K, then click a part, a net label or a free place. Or select a part and use Comment in the inspector.');
+    return;
+  }
+  const at = c => Date.parse(c.at) || 0;
+  const sheetName = sid => (S.work.sheets[sid] || S.base.sheets[sid] || {}).name || sid;
+  let list;
+  if (S.cm.sort === 'prio') list = shown.slice().sort((x, y) => (CM_PRIO_RANK[cmPrio(x)] - CM_PRIO_RANK[cmPrio(y)]) || (y.n - x.n));
+  else if (S.cm.sort === 'new') list = shown.slice().sort((x, y) => (at(y) - at(x)) || (y.n - x.n));
+  else list = shown.slice().sort((x, y) => C.natCmp(sheetName(x.sheet), sheetName(y.sheet)) || (x.n - y.n));
+  let lastSheet = null;
+  for (const c of list) {
+    if (S.cm.sort === 'pos' && c.sheet !== lastSheet) { el('div', { class: 'csheet' }, box, 'Sheet ' + sheetName(c.sheet)); lastSheet = c.sheet; }
+    drawCard(box, c);
+  }
+  for (const d of drafts) {
+    const t = box.querySelector('textarea[data-for="' + CSS.escape(d.id) + '"][data-kind="' + d.kind + '"]');
+    if (t) { t.value = d.v; if (d.f) t.focus(); }
+  }
+  box.scrollTop = top;
+}
+function drawCard(box, c){
+  const res = c.status === 'resolved', mine = c.by !== 'claude', a = anchorOf(c);
+  const card = el('div', { class: 'ccard' + (res ? ' res' : '') + (S.cm.flash === c.id ? ' flash' : ''), 'data-id': c.id }, box);
+  const head = el('div', { class: 'chead', 'data-act': 'jump', title: 'Show on the sheet' }, card);
+  el('b', null, head, '#' + c.n);
+  el('span', null, head, anchorText(c.sheet, c.anchor).split(' · ')[0]);
+  el('span', { style: 'flex:1' }, head);
+  el('span', { class: 'hint' }, head, (mine ? 'You' : 'Claude') + (timeText(c.at) ? ' · ' + timeText(c.at) : ''));
+  head.onclick = () => jumpToComment(c);
+  const tags = el('div', { class: 'chips' }, card);
+  if (a.gone) el('span', { class: 'chip' }, tags, 'Sheet deleted');
+  else if (a.outdated) el('span', { class: 'chip', title: a.outdated }, tags, 'Outdated: ' + a.outdated);
+  if (res) el('span', { class: 'chip' }, tags, 'Resolved' + (c.resolvedBy === 'claude' ? ' by Claude' : ''));
+  if (cmKind(c) !== 'note') el('span', { class: 'chip k-' + cmKind(c) }, tags, CM_KINDS[cmKind(c)]);
+  if (cmPrio(c) !== 'normal') el('span', { class: 'chip p-' + cmPrio(c) }, tags, CM_PRIOS[cmPrio(c)] + ' priority');
+  if (!res && c.waitingFor === 'you') el('span', { class: 'chip wait-you' }, tags, 'Waiting for you');
+  else if (!res && c.waitingFor === 'claude') el('span', { class: 'chip wait-claude' }, tags, 'Waiting for Claude');
+  if (c.unsaved) el('span', { class: 'chip', title: 'The sheet had unsaved edits when the comment was written' }, tags, 'On unsaved edits');
+  if (!tags.childNodes.length) tags.remove();
+  if (S.cm.editing === c.id) editBox(card, c, 'edit');
+  else richText(card, c.text.slice(0, MAX_COMMENT_CHARS));
+  const replies = Array.isArray(c.replies) ? c.replies.filter(r => r && typeof r.text === 'string').slice(0, MAX_REPLIES_SHOWN) : [];
+  for (const r of replies) {
+    const rb = el('div', { class: 'reply' + (r.by === 'claude' ? ' claude' : '') }, card);
+    el('div', { class: 'hint' }, rb, (r.by === 'claude' ? 'Claude' : 'You') + (timeText(r.at) ? ' · ' + timeText(r.at) : ''));
+    richText(rb, r.text.slice(0, MAX_COMMENT_CHARS));
+  }
+  if (S.cm.replying === c.id) editBox(card, c, 'reply');
+  const acts = el('div', { class: 'btns' }, card);
+  const can = S.canWrite && S.mode === 'db';
+  if (can) {
+    el('button', { 'data-act': 'reply' }, acts, 'Reply').onclick = () => { S.cm.replying = c.id; S.cm.editing = null; renderComments(); focusBox(c.id); };
+    if (mine) el('button', { 'data-act': 'edit' }, acts, 'Edit').onclick = () => { S.cm.editing = c.id; S.cm.replying = null; renderComments(); focusBox(c.id); };
+    el('button', { 'data-act': res ? 'reopen' : 'resolve' }, acts, res ? 'Reopen' : 'Resolve').onclick = () =>
+      updateComment(c.id, res ? { status: 'open', waitingFor: 'claude' } : { status: 'resolved', resolvedBy: 'you', resolvedAt: nowIso(), waitingFor: null });
+  }
+  el('button', { 'data-act': 'copy', title: 'Copy the reference for the chat' }, acts, 'Copy #' + c.n).onclick = () => copyText('#' + c.n);
+  if (can) el('button', { 'data-act': 'delete', class: 'danger' }, acts, 'Delete').onclick = () =>
+    confirmBox('Delete comment #' + c.n + '?', 'This deletes the comment and its replies. You cannot undo this.', 'Delete', async () => {
+      try { await busy(() => withRetry(() => S.db.doc('comments/' + c.id).delete())); } catch (e) { reportErr(e); }
+    }, true);
+}
+const focusBox = id => { const t = $('#clist').querySelector('textarea[data-for="' + CSS.escape(id) + '"]'); if (t) t.focus(); };
+function editBox(card, c, kind){
+  const box = el('div', { class: 'cedit' }, card);
+  let ks = null, ps = null;
+  if (kind === 'edit') ({ ks, ps } = kindSelects(box, cmKind(c), cmPrio(c)));
+  const ta = el('textarea', { 'data-for': c.id, 'data-kind': kind, 'aria-label': kind === 'edit' ? 'Edit comment' : 'Reply', placeholder: 'Ctrl+Enter saves' }, box);
+  if (kind === 'edit') ta.value = c.text;
+  const r = el('div', { class: 'btns' }, box);
+  el('button', null, r, 'Cancel').onclick = () => { S.cm.replying = S.cm.editing = null; renderComments(); };
+  const save = async () => {
+    const text = ta.value.trim();
+    if (!text) { ta.focus(); return; }
+    if (text.length > MAX_COMMENT_CHARS) { toast('The text is too long (limit 20,000 characters).', 'err'); return; }
+    const now = nowIso();
+    const ok = kind === 'edit'
+      ? await updateComment(c.id, { text, edited: now, kind: ownKey(CM_KINDS, ks.value) ? ks.value : cmKind(c), priority: ownKey(CM_PRIOS, ps.value) ? ps.value : cmPrio(c) })
+      : await updateComment(c.id, { replies: [...(Array.isArray(c.replies) ? c.replies : []), { by: 'you', text, at: now }], waitingFor: 'claude' });
+    if (ok) { S.cm.replying = S.cm.editing = null; ta.value = ''; renderComments(); }
+  };
+  el('button', { class: 'primary', 'data-act': kind === 'edit' ? 'saveEdit' : 'saveReply' }, r, kind === 'edit' ? 'Save' : 'Reply').onclick = save;
+  ta.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } };
+}
+function kindSelects(parent, k, p){
+  const row = el('div', { class: 'btns' }, parent);
+  const ks = el('select', { 'data-ks': 'kind', 'aria-label': 'Kind' }, row);
+  for (const [v, l] of Object.entries(CM_KINDS)) el('option', { value: v, selected: v === k }, ks, l);
+  const ps = el('select', { 'data-ks': 'prio', 'aria-label': 'Priority' }, row);
+  for (const [v, l] of Object.entries(CM_PRIOS)) el('option', { value: v, selected: v === p }, ps, l + ' priority');
+  return { ks, ps };
+}
+async function updateComment(id, data){
+  try { await busy(() => withRetry(() => S.db.doc('comments/' + id).update(data))); return true; }
+  catch (e) { reportErr(e); return false; }
+}
+function jumpToComment(c){
+  if (!S.work.sheets[c.sheet]) { toast('The sheet of this comment does not exist any more.'); return; }
+  if (S.cur !== c.sheet) { S.path = [{ sid: c.sheet }]; openSheet(c.sheet, false); }
+  const a = anchorOf(c);
+  S.sel = new Set(a.key ? [a.key] : []);
+  if (a.x !== undefined) { const r = cv.getBoundingClientRect(); S.view.x = r.width / 2 - a.x * S.view.z * G; S.view.y = r.height / 2 - a.y * S.view.z * G; applyView(); }
+  flashComment(c.id);
+  render();
+  if (a.outdated) toast('Comment #' + c.n + ' is outdated: ' + a.outdated + '.');
+}
+function flashComment(id){
+  S.cm.flash = id;
+  setTimeout(() => { if (S.cm.flash === id) { S.cm.flash = null; renderItems(); if (!$('#cpanel').hidden) renderComments(); } }, FLASH_MS);
+}
+function showComment(id){
+  const c = (S.comments || []).find(x => x.id === id); if (!c) return;
+  if (c.status === 'resolved' && S.cm.filter === 'open') S.cm.filter = 'all';
+  if (S.cm.kind !== 'all') S.cm.kind = 'all';
+  flashComment(id); toggleComments(true);
+  const card = $('#clist').querySelector('.ccard[data-id="' + CSS.escape(id) + '"]');
+  if (card) card.scrollIntoView({ block: 'nearest' });
+}
+// Anchor for a click with the comment tool: the part, the named net, or the grid point.
+function anchorAt(k, p){
+  const s = sheet();
+  if (k) {
+    const lists = { p: s.parts, l: s.labels, o: s.ports, w: s.wires };
+    const [t, i] = k.split(':'), o = ownKey(lists, t) && Array.isArray(lists[t]) ? lists[t][+i] : null;
+    if (t === 'p' && o && C.validRef(o.ref)) return { kind: 'part', ref: o.ref };
+    if ((t === 'l' || t === 'o') && o && C.validNet(o.name) && !C.isGroundName(o.name)) return { kind: 'net', net: o.name };
+    if (t === 'w' && o) {
+      const n = C.netAt(S.work, S.cur, o.a[0], o.a[1]);
+      const named = n && n !== '0' && [...(s.labels || []), ...(s.ports || [])].some(x => x && typeof x.name === 'string' && x.name.toUpperCase() === n);
+      if (named) return { kind: 'net', net: n };
+    }
+  }
+  return { kind: 'point', x: p[0], y: p[1] };
+}
+function commentsAvailable(){
+  if (S.mode !== 'db') { toast('Comments need the project database. It is not available in browser-only mode.', 'err'); return false; }
+  if (!S.canWrite) { toast('Only the owner of the project can write comments.', 'err'); return false; }
+  return true;
+}
+function openComposer(anchor){
+  if (!commentsAvailable() || !S.cur) return;
+  const sid = S.cur;
+  modal('Comment on ' + anchorText(sid, anchor), (b, close) => {
+    const ta = el('textarea', { id: 'cboxIn', 'aria-label': 'Comment', placeholder: 'What should Claude look at? Ctrl+Enter saves.', style: 'min-height:110px;font:inherit' }, b);
+    const { ks, ps } = kindSelects(b, 'note', 'normal');
+    ks.id = 'cboxKind'; ps.id = 'cboxPrio';
+    const r = el('div', { class: 'btns' }, b);
+    const save = async () => {
+      const text = ta.value.trim();
+      if (!text) { ta.focus(); return; }
+      if (text.length > MAX_COMMENT_CHARS) { toast('The comment is too long (limit 20,000 characters).', 'err'); return; }
+      const n = (S.comments || []).reduce((m, c) => Math.max(m, c.n), 0) + 1;
+      const id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const rec = { n, sheet: sid, anchor, text, at: nowIso(), by: 'you', status: 'open', replies: [], unsaved: isDirty('sheets/' + sid),
+        kind: ownKey(CM_KINDS, ks.value) ? ks.value : 'note', priority: ownKey(CM_PRIOS, ps.value) ? ps.value : 'normal', waitingFor: 'claude' };
+      try {
+        await busy(() => withRetry(() => S.db.doc('comments/' + id).set(rec)));
+        close(); setTool('select');
+        toast('Comment #' + n + ' added. Mention #' + n + ' to Claude in the chat.');
+      } catch (e) { reportErr(e); }
+    };
+    el('button', { class: 'primary', id: 'cboxSave' }, r, 'Comment').onclick = save;
+    el('button', null, r, 'Cancel').onclick = close;
+    ta.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } };
+  });
+}
+
 /* ---------- top bar ---------- */
 $('#title').onchange = e => { if (!S.work.project) return; S.work.project.title = e.target.value.trim().slice(0, 80); changed(); };
 $('#btnSave').onclick = save;
@@ -2520,6 +2845,11 @@ $('#btnModels').onclick = modelsDialog;
 $('#btnAna').onclick = analysisDialog;
 $('#btnExport').onclick = exportDialog;
 $('#btnActivity').onclick = activityDialog;
+$('#btnComments').onclick = () => toggleComments();
+$('#btnCmClose').onclick = () => toggleComments(false);
+for (const b of document.querySelectorAll('#cpanel .cfilter button')) b.onclick = () => { S.cm.filter = b.dataset.f; renderComments(); };
+$('#cKind').onchange = e => { S.cm.kind = e.target.value; renderComments(); };
+$('#cSort').onchange = e => { S.cm.sort = e.target.value; renderComments(); };
 $('#btnCompare').onclick = conflictCompare;
 $('#btnRestoreSheet').onclick = restoreDeletedDialog;
 $('#btnNewSheet').onclick = () => newSheet();

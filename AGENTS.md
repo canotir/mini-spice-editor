@@ -17,7 +17,7 @@ None.
 
 ## Commands
 - Netlist tests: `python3 tests/test_netlist.py` (needs Node.js).
-- Browser tests: `python3 tests/test_page.py` and `python3 tests/test_m2.py` (need Playwright for Python and Chrome).
+- Browser tests: `python3 tests/test_page.py`, `python3 tests/test_m2.py` and `python3 tests/test_m3.py` (need Playwright for Python and Chrome).
 - Package checks: `python3 tests/test_package.py`.
 - Netlist of a state file: `python3 claude/netlist.py STATE.json`.
 

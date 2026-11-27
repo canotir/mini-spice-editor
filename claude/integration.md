@@ -22,6 +22,7 @@ Version: 0.1.0. This file tells Claude how to read and change a mini-spice proje
 | `netlist/main` | `{algo: 1, ok, text, errors, warnings, sources, by, at}` |
 | `history/<id>@<rev>` | `{unit, rev, record}`: an old revision. `<id>` is `project`, the sheet ID or the model ID. |
 | `changesets/<cid>` | The changes of one turn (section 6) |
+| `comments/<id>` | One comment of the user or of Claude (section 7) |
 
 - Sheet ID: `s_` + the sheet name in lowercase when the sheet is created (`AMP` → `s_amp`). It does not change when the sheet is renamed. Pattern: `^s_[a-z0-9_]{1,32}$`.
 - Model ID: `m_` + the model name in lowercase. Pattern: `^m_[a-z0-9_]{1,32}$`.
@@ -128,12 +129,47 @@ Write one changeset for each turn that changes units. Write the units first, eac
 | `units` | `[{unit, op, baseRev, newRev}]`. `unit` is the record path, for example `sheets/s_amp`. `op`: `create` (`baseRev: 0`), `edit`, `delete` (no `newRev`) |
 | `tests` | Optional: `{state, command, log}` |
 | `open`, `untested`, `notes` | Optional lists of short texts |
+| `comments` | Optional: the numbers of the comments that this turn worked on |
 
 - Use one entry for each unit. The page merges more entries for one unit.
 - At most 200 records (after the page merges the entries for one record). The page does not undo a larger changeset.
 - The user can undo a changeset in the page. The page then writes the records of `baseRev` from the history back as new revisions, with `changeset: "undo:<cid>"`. It sets `state: "undone"`, `undoNotes`, `undoneAt` and `undoneBy`. It does not change `notes`. Thus keep the history records of `baseRev` (section 4, step 2).
 - The page merges entries for one record only if each entry starts at the revision where the one before ended. Thus give correct `baseRev` and `newRev` values.
 
-## 7 Simulation
+## 7 Comments
+
+The user adds a comment to a part, a named net or a point of a sheet. Each comment has a number. In the chat, the user refers to a comment as `#n`.
+
+Record `comments/<id>` (ID: letters, digits, `_` and `-`, at most 64 characters):
+
+| Field | Content |
+|---|---|
+| `n` | The comment number (integer from 1) |
+| `sheet` | The sheet ID, for example `s_amp` |
+| `anchor` | `{"kind": "part", "ref": "R3"}`, `{"kind": "net", "net": "VOUT"}` or `{"kind": "point", "x": 20, "y": 22}` |
+| `text` | The comment. The page shows only `**bold**` and `` `code` `` |
+| `at`, `by` | ISO 8601 UTC; `"you"` or `"claude"` |
+| `status` | `"open"` or `"resolved"`; `resolvedBy`, `resolvedAt` when resolved |
+| `replies` | A list of `{by, text, at}` |
+| `kind` | `"note"`, `"question"`, `"bug"`, `"todo"` or `"idea"`. A missing value means `"note"` |
+| `priority` | `"high"`, `"normal"` or `"low"`. A missing value means `"normal"` |
+| `waitingFor` | `"claude"`, `"you"` or `null` |
+| `unsaved` | `true` if the sheet had unsaved edits when the user wrote the comment |
+
+- A part anchor follows the reference. If the part is not on the sheet any more, the comment is outdated.
+- A net anchor follows a net label or a port with that name. Automatic net names (`N1`) are not used as anchors, because they can change.
+
+Procedure for Claude:
+
+1. Read `comments/*`. Use the comments with `status: "open"`, sorted by `n`. Start with `priority: "high"` and with the kind `"bug"`.
+2. Read the sheet of each comment and find its anchor.
+3. Discuss the comments with the user. Make the changes as sections 4 and 6 tell you.
+4. Add a reply: write the field `replies` with the full list plus the new reply `{by: "claude", text, at}`. Use `ifVersion`.
+5. If you ask the user a question in the reply, set `waitingFor: "you"`. If you work on the comment, keep `"claude"`.
+6. Resolve a comment only if the user allows it: set `status: "resolved"`, `resolvedBy: "claude"`, `resolvedAt` and `waitingFor: null`.
+7. Put the numbers of the comments that you worked on into the changeset (field `comments`, for example `[1, 3]`).
+8. To write a comment yourself, use the next number (the highest `n` + 1), `by: "claude"` and `waitingFor: "you"`.
+
+## 8 Simulation
 
 Not yet in this version (milestone M5). Give the user the netlist file and the command `ngspice -b <file>.cir`. Install ngspice in the workspace only with the approval of the user.

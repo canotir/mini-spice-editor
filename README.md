@@ -4,7 +4,7 @@
 
 mini-spice is a schematic editor in one HTML file. It runs as a claude.ai artifact with a project database. The page keeps a hierarchical schematic and a SPICE netlist in the database. Claude reads and edits both. mini-spice is a jelk package.
 
-Status: version 0.1.0, not released yet (milestones M1 and M2). The specification is the doc "mini-spice: specification v0.1".
+Status: version 0.1.0, not released yet (milestones M1 to M3). The specification is the doc "mini-spice: specification v0.1".
 
 ## Screenshots
 
@@ -106,6 +106,7 @@ If the database is not available, the page starts in browser-only mode. The stat
 | `W` | Wire. Click to add points. Double-click or click on a pin to end. `/` changes the corner side. |
 | `R` `C` `L` `D` `Q` `M` `U` `V` `I` | Place a part. More parts are in the palette. |
 | `N` `G` `P` `B` | Net label, ground, port, sheet block |
+| `K` | Comment: click a part, a net label or a free place |
 | `Space`, `X` | Turn, mirror |
 | `Delete` | Delete the selection |
 | `Ctrl+Z`, `Ctrl+Y` | Undo, redo (local edits of the sheet) |
@@ -121,6 +122,8 @@ If the database is not available, the page starts in browser-only mode. The stat
 - **Activity** shows the changesets of Claude. Select **Review** to see the changes and the netlist difference. Select **Undo this changeset** to write the old revisions back.
 - **History** in the sheet list shows the last 5 revisions of a sheet. You can compare or restore a revision. **Restore** brings back a deleted sheet.
 - If the conflict bar appears, select **Compare** to see your edits and the other revision.
+- **Comments** shows the comments for Claude. A marker on the sheet shows each open comment. Write a comment with `K` or with **Comment** in the inspector, then refer to it as `#n` in the chat. Claude replies in the comment. The filters show open, resolved and "waiting for you" comments.
+- When you move, turn or mirror a part, its wires, labels and grounds stay connected.
 
 ## Netlist for Claude
 
@@ -138,10 +141,11 @@ python3 claude/netlist.py state.json > circuit.cir
 python3 tests/test_netlist.py   # page core (Node.js) and netlist.py against the expected files
 python3 tests/test_page.py      # browser tests with a mock database (Playwright, Chrome)
 python3 tests/test_m2.py        # browser tests for changesets, history and restore
+python3 tests/test_m3.py        # browser tests for comments
 python3 tests/test_package.py   # manifest, versions and skill file
 ```
 
-Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 60 of 60 checks in `test_page.py`, 58 of 58 checks in `test_m2.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input. The real claude.ai database was tested only in one demo artifact (sync and netlist write).
+Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 65 of 65 checks in `test_page.py`, 58 of 58 checks in `test_m2.py`, 47 of 47 checks in `test_m3.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input. The real claude.ai database was tested only in one demo artifact (sync and netlist write).
 
 ## Skill for Claude
 

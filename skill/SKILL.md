@@ -134,6 +134,7 @@ Use a question with selectable options if the chat has one. These questions have
    - the title, the top sheet, the sheets with their revision and who changed them last;
    - the netlist: current or out of date (compare `netlist/main.sources` with the revisions of the units), with errors if `ok` is false;
    - the active analysis;
+   - the open comments, high priority and bugs first, with number, kind, anchor and "waiting for";
    - the newest 3 changesets with their state.
 7. Continue the work as `claude/integration.md` tells you.
 

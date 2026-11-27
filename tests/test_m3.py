@@ -141,6 +141,8 @@ async def main():
         await (await card(pg, 3)).locator('[data-act="reopen"]').click()
         await pg.wait_for_timeout(300)
         check('reopen waits for Claude again', (await pg.evaluate('__cm(3)'))['status'] == 'open' and (await pg.evaluate('__cm(3)'))['waitingFor'] == 'claude')
+        c3 = await pg.evaluate('__cm(3)')
+        check('reopen clears who resolved it and when', c3.get('resolvedBy') is None and c3.get('resolvedAt') is None, c3)
         await pg.locator('#cpanel .cfilter button[data-f="open"]').click()
         await pg.evaluate("""__cmset('kclaude1', { n: 5, sheet: 's_amp', anchor: { kind: 'part', ref: 'R2' }, text: 'R2 sets the gain.', at: new Date().toISOString(),
             by: 'claude', status: 'open', replies: [], waitingFor: 'you' })""")

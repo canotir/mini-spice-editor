@@ -149,7 +149,7 @@ Record `comments/<id>` (ID: letters, digits, `_` and `-`, at most 64 characters)
 | `anchor` | `{"kind": "part", "ref": "R3"}`, `{"kind": "net", "net": "VOUT"}` or `{"kind": "point", "x": 20, "y": 22}` |
 | `text` | The comment. The page shows only `**bold**` and `` `code` `` |
 | `at`, `by` | ISO 8601 UTC; `"you"` or `"claude"` |
-| `status` | `"open"` or `"resolved"`; `resolvedBy`, `resolvedAt` when resolved |
+| `status` | `"open"` or `"resolved"`; `resolvedBy`, `resolvedAt` when resolved, else `null` or missing |
 | `replies` | A list of `{by, text, at}` |
 | `kind` | `"note"`, `"question"`, `"bug"`, `"todo"` or `"idea"`. A missing value means `"note"` |
 | `priority` | `"high"`, `"normal"` or `"low"`. A missing value means `"normal"` |

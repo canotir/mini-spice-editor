@@ -2723,7 +2723,7 @@ function drawCard(box, c){
     el('button', { 'data-act': 'reply' }, acts, 'Reply').onclick = () => { S.cm.replying = c.id; S.cm.editing = null; renderComments(); focusBox(c.id); };
     if (mine) el('button', { 'data-act': 'edit' }, acts, 'Edit').onclick = () => { S.cm.editing = c.id; S.cm.replying = null; renderComments(); focusBox(c.id); };
     el('button', { 'data-act': res ? 'reopen' : 'resolve' }, acts, res ? 'Reopen' : 'Resolve').onclick = () =>
-      updateComment(c.id, res ? { status: 'open', waitingFor: 'claude' } : { status: 'resolved', resolvedBy: 'you', resolvedAt: nowIso(), waitingFor: null });
+      updateComment(c.id, res ? { status: 'open', waitingFor: 'claude', resolvedBy: null, resolvedAt: null } : { status: 'resolved', resolvedBy: 'you', resolvedAt: nowIso(), waitingFor: null });
   }
   el('button', { 'data-act': 'copy', title: 'Copy the reference for the chat' }, acts, 'Copy #' + c.n).onclick = () => copyText('#' + c.n);
   if (can) el('button', { 'data-act': 'delete', class: 'danger' }, acts, 'Delete').onclick = () =>

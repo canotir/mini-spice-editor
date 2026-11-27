@@ -154,7 +154,7 @@ python3 tests/test_m3.py        # browser tests for comments
 python3 tests/test_package.py   # manifest, versions and skill file
 ```
 
-Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 65 of 65 checks in `test_page.py`, 58 of 58 checks in `test_m2.py`, 47 of 47 checks in `test_m3.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input. The real claude.ai database was tested only in one demo artifact (sync and netlist write).
+Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 65 of 65 checks in `test_page.py`, 58 of 58 checks in `test_m2.py`, 48 of 48 checks in `test_m3.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input. The real claude.ai database was tested only in one demo artifact (sync, netlist write and comments).
 
 ## Skill for Claude
 

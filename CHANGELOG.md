@@ -27,7 +27,7 @@ The first version. It contains the milestones M1 to M3 of the specification (`do
 - Skill `/mini-spice` (`skill/SKILL.md`) with the commands new, update, open, list, netlist and update-skill.
 - `claude/integration.md`: the rules for Claude in a mini-spice project.
 - Screenshots in the README, made by `tests/make_screenshots.py`.
-- Tests: netlist fixtures (page and Python), `tests/test_page.py` (65 checks), `tests/test_m2.py` (58 checks), `tests/test_m3.py` (47 checks), `tests/test_package.py` (19 checks).
+- Tests: netlist fixtures (page and Python), `tests/test_page.py` (65 checks), `tests/test_m2.py` (58 checks), `tests/test_m3.py` (48 checks), `tests/test_package.py` (19 checks).
 
 ### Not yet present
 

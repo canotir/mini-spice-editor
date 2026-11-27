@@ -1979,11 +1979,17 @@ function unitName(path){
 function csEntries(cs){
   const ok = (Array.isArray(cs && cs.units) ? cs.units : []).filter(u => u && typeof u === 'object' && typeof u.unit === 'string' && RE_UNIT_PATH.test(u.unit)
     && CS_OPS.includes(u.op) && Number.isInteger(u.baseRev) && u.baseRev >= 0 && (u.newRev === undefined || u.newRev === null || Number.isInteger(u.newRev)));
-  const byUnit = new Map();
-  for (const u of ok) { if (!byUnit.has(u.unit)) byUnit.set(u.unit, []); byUnit.get(u.unit).push(u); }
+  // A run is a group of entries for one record where each entry starts at the revision where the one before ended
+  // (or a create after a delete). A gap means that someone else changed the record in between: start a new run.
+  const runs = [], lastRun = new Map();
+  for (const u of ok) {
+    const run = lastRun.get(u.unit), prev = run && run.at(-1);
+    const follows = prev && ((prev.op !== 'delete' && u.op !== 'create' && Number.isInteger(prev.newRev) && u.baseRev === prev.newRev) || (prev.op === 'delete' && u.op === 'create'));
+    if (follows) run.push(u); else { const r = [u]; runs.push(r); lastRun.set(u.unit, r); }
+  }
   const list = [];
-  for (const [unit, arr] of byUnit) {
-    const first = arr[0], last = arr[arr.length - 1];
+  for (const arr of runs) {
+    const unit = arr[0].unit, first = arr[0], last = arr[arr.length - 1];
     let op = first.op === 'create' ? (last.op === 'delete' ? null : 'create') : (last.op === 'delete' ? 'delete' : 'edit');
     if (!op) continue;                       // created and deleted in the same changeset: nothing to show or undo
     list.push({ unit, op, baseRev: op === 'create' ? 0 : first.baseRev, newRev: op === 'delete' ? null : last.newRev, merged: arr.length });
@@ -2136,7 +2142,8 @@ function seenCs(){ try { return localStorage.getItem(SEEN_CS_KEY) || ''; } catch
 function setSeenCs(at){ const now = nowIso(); if (at > now) at = now; S.seenCsMem = at; try { localStorage.setItem(SEEN_CS_KEY, at); } catch (e) { /* memory only */ } }
 function renderActivityDot(){
   const seen = seenCs();
-  const fresh = (S.changesets || []).some(c => c.v.by === 'claude' && textOf(c.v.at) > seen);
+  const now = nowIso();
+  const fresh = (S.changesets || []).some(c => { const at = textOf(c.v.at); return c.v.by === 'claude' && (at > now ? now : at) > seen; });
   $('#btnActivity').classList.toggle('dot-after', fresh);
 }
 function stateChip(parent, state){
@@ -2254,11 +2261,13 @@ function confirmUndo(cid, b, close, alive){
   el('button', { class: 'danger' }, r, 'Undo').onclick = async () => {
     r.querySelectorAll('button').forEach(x => x.disabled = true);
     const res = await busy(() => undoChangeset(cid));
-    const title = res.refused ? 'Changeset not undone' : res.done && !res.failed ? 'Changeset undone' : res.done ? 'Changeset partly undone' : 'Changeset not undone';
-    const text = res.refused || (res.done && !res.failed ? (res.notes.length ? 'Some records were not undone:' : 'All records were undone.')
+    const ok = res.done && !res.failed && !res.stateFailed;
+    const title = res.refused ? 'Changeset not undone' : ok ? 'Changeset undone' : res.done && !res.failed ? 'Records undone, state not saved' : res.done ? 'Changeset partly undone' : 'Changeset not undone';
+    const text = res.refused || (ok ? (res.notes.length ? 'Some records were not undone:' : 'All records were undone.')
+      : res.done && !res.failed ? 'The records were undone, but the state of the changeset was not saved:'
       : res.done ? 'Some records were undone, but errors occurred. The changeset stays "applied":' : 'No record was undone. The changeset stays "applied":');
     // the user can close the dialog while the undo runs: then show the result as a message
-    if (!alive()) { toast(title + (res.notes && res.notes.length ? ': ' + res.notes[0] : '.'), res.done && !res.failed ? undefined : 'err'); return; }
+    if (!alive()) { toast(title + ': ' + (res.refused || (res.notes && res.notes[0]) || 'done') + '.', ok ? undefined : 'err'); return; }
     b.textContent = '';
     $('#mdT').textContent = title;
     el('p', null, b, text);
@@ -2275,10 +2284,13 @@ function nameClash(path, rec, which){
   return !!C.BUILTIN[u] || Object.keys(st.sheets).some(k => k !== id && String(st.sheets[k] && st.sheets[k].name).toUpperCase() === u)
     || Object.keys(st.models).some(k => k !== id && String(st.models[k] && st.models[k].name).toUpperCase() === u);
 }
-// Returns { refused } or { done, failed, notes }. The state becomes "undone" only if at least one record was undone and no error occurred.
+// Returns { refused } or { done, failed, stateFailed, notes }.
+// 1. Read every record and plan the undo. 2. Check the names of the result. 3. Write.
+// The state becomes "undone" only if at least one record was undone and no write failed.
+// Records that an undo writes carry changeset "undo:<cid>". Thus a second try knows them, if the state was not saved.
 // Undo messages go to undoNotes; the notes of Claude stay as they are.
 async function undoChangeset(cid){
-  const ref = S.db.doc('changesets/' + cid);
+  const ref = S.db.doc('changesets/' + cid), mark = 'undo:' + cid;
   let cs;
   try { const snap = await withRetry(() => ref.get()); cs = snap.exists ? snap.data() : null; } catch (e) { return { refused: 'Could not read the changeset (' + (e && e.code) + ').' }; }
   if (!cs || cs.state !== 'applied') return { refused: 'The changeset is not in the state "applied" any more.' };
@@ -2288,40 +2300,63 @@ async function undoChangeset(cid){
   const blocked = entries.map(u => keyOf(u.unit)).filter(k => isDirty(k) || S.conflicts.has(k));
   if (blocked.length) return { refused: 'Save or discard your edits first: ' + blocked.map(k => unitName(recPath(k))).join(', ') + '.' };
   const notes = [];
-  let done = 0, failed = 0;
-  for (const u of entries.slice().reverse()) {
-    const key = keyOf(u.unit), name = unitName(u.unit), dref = S.db.doc(u.unit);
-    try {
-      const cur = await withRetry(() => dref.get());
+  // 1. plan
+  const plan = [];
+  try {
+    for (const u of entries) {
+      const key = keyOf(u.unit), name = unitName(u.unit);
+      const cur = await withRetry(() => S.db.doc(u.unit).get());
       const curData = cur.exists ? cur.data() : null, curRev = curData ? +curData.rev || 0 : 0;
-      const rec = (old, rev) => ({ ...strip(old), rev, by: 'you', byUser: S.uid || null, at: nowIso(), changeset: null });
+      const p = { u, key, name, curData, curRev, action: 'skip', old: null };
+      plan.push(p);
+      if (curData && curData.changeset === mark) { p.action = 'already'; continue; }
       if (u.op !== 'delete' && !Number.isInteger(u.newRev)) { notes.push('The ' + name + ' was not undone: the changeset does not give its new revision.'); continue; }
-      if (u.op === 'create') {
-        if (!curData || curRev !== u.newRev) { notes.push('The ' + name + ' was not undone: it changed later.'); continue; }
-        await saveHistory(key, curData); await withRetry(() => dref.delete());
-      } else if (u.op === 'edit') {
-        if (!curData || curRev !== u.newRev) { notes.push('The ' + name + ' was not undone: it changed later.'); continue; }
-        const old = await histRec(key, u.baseRev);
-        if (!old) { notes.push('The ' + name + ' was not undone: revision ' + u.baseRev + ' is not in the history.'); continue; }
-        if (nameClash(u.unit, old)) { notes.push('The ' + name + ' was not undone: its old name ' + String(old.name) + ' is used by another sheet or model now.'); continue; }
-        await saveHistory(key, curData); await withRetry(() => dref.set(rec(old, curRev + 1)));
-      } else {
-        if (curData) { notes.push('The ' + name + ' was not restored: it exists again.'); continue; }
-        const old = await histRec(key, u.baseRev);
-        if (!old) { notes.push('The ' + name + ' was not restored: revision ' + u.baseRev + ' is not in the history.'); continue; }
-        if (nameClash(u.unit, old)) { notes.push('The ' + name + ' was not restored: its name ' + String(old.name) + ' is used by another sheet or model now.'); continue; }
-        const rev = (await lastHistRev(key)) + 1;
-        await withRetry(() => dref.set(rec(old, rev)));
+      if (u.op === 'delete' ? !!curData : (!curData || curRev !== u.newRev)) { notes.push(u.op === 'delete' ? 'The ' + name + ' was not restored: it exists again.' : 'The ' + name + ' was not undone: it changed later.'); continue; }
+      if (u.op !== 'create') {
+        p.old = await histRec(key, u.baseRev);
+        if (!p.old) { notes.push('The ' + name + ' was not undone: revision ' + u.baseRev + ' is not in the history.'); continue; }
       }
-      done++;
-    } catch (e) { failed++; notes.push('The ' + name + ' was not undone (' + (e && e.code || 'error') + ').'); }
+      p.action = u.op === 'create' ? 'delete' : 'write';
+    }
+  } catch (e) { return { refused: 'Could not read the records (' + (e && e.code || 'error') + '). Nothing was changed.' }; }
+  // 2. names after the undo: two sheets or models must not have the same name
+  const names = new Map();
+  for (const c of ['sheets', 'models']) for (const id of Object.keys(S.base[c])) { const r = S.base[c][id]; if (r && typeof r.name === 'string') names.set(c + '/' + id, r.name.toUpperCase()); }
+  for (const p of plan) {
+    if (p.u.unit === 'meta/project') continue;
+    if (p.action === 'delete') names.delete(p.u.unit);
+    else if (p.action === 'write' && typeof p.old.name === 'string') names.set(p.u.unit, p.old.name.toUpperCase());
+    else if (p.curData && typeof p.curData.name === 'string') names.set(p.u.unit, p.curData.name.toUpperCase());
   }
+  const seen = new Map();
+  for (const [path, n] of names) {
+    if (C.BUILTIN[n] || (seen.has(n) && seen.get(n) !== path)) return { refused: 'The undo would give two sheets or models the name ' + n + '. Nothing was changed.' };
+    seen.set(n, path);
+  }
+  // 3. write, in reverse order
+  let done = 0, failed = 0;
+  for (const p of plan.slice().reverse()) {
+    if (p.action === 'already') { done++; continue; }
+    if (p.action === 'skip') continue;
+    const dref = S.db.doc(p.u.unit);
+    try {
+      const again = await withRetry(() => dref.get());
+      const d = again.exists ? again.data() : null;
+      if ((d ? +d.rev || 0 : 0) !== p.curRev || !!d !== !!p.curData) { notes.push('The ' + p.name + ' was not undone: it changed during the undo.'); continue; }
+      const rec = (old, rev) => ({ ...strip(old), rev, by: 'you', byUser: S.uid || null, at: nowIso(), changeset: mark });
+      if (p.action === 'delete') { await saveHistory(p.key, p.curData); await withRetry(() => dref.delete()); }
+      else if (p.curData) { await saveHistory(p.key, p.curData); await withRetry(() => dref.set(rec(p.old, p.curRev + 1))); }
+      else { const rev = (await lastHistRev(p.key)) + 1; await withRetry(() => dref.set(rec(p.old, rev))); }
+      done++;
+    } catch (e) { failed++; notes.push('The ' + p.name + ' was not undone (' + (e && e.code || 'error') + ').'); }
+  }
+  let stateFailed = false;
   if (done) {
     const upd = failed ? { ...cs, undoNotes: notes, undoTriedAt: nowIso() } : { ...cs, state: 'undone', undoNotes: notes, undoneAt: nowIso(), undoneBy: 'you' };
     try { await withRetry(() => ref.set(upd)); }
-    catch (e) { failed++; notes.push('The changeset record was not updated (' + (e && e.code) + ').'); }
+    catch (e) { stateFailed = true; notes.push('The state of the changeset was not saved (' + (e && e.code) + '). Select Undo again to save it.'); }
   }
-  return { done, failed, notes };
+  return { done, failed, stateFailed, notes };
 }
 function showOnSheet(hl){
   S.hl = hl;

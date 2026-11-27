@@ -86,7 +86,7 @@ python3 tests/test_m2.py        # browser tests for changesets, history and rest
 python3 tests/test_package.py   # manifest, versions and skill file
 ```
 
-Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 60 of 60 checks in `test_page.py`, 48 of 48 checks in `test_m2.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input, the real claude.ai database.
+Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 60 of 60 checks in `test_page.py`, 58 of 58 checks in `test_m2.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input, the real claude.ai database.
 
 ## Skill for Claude
 

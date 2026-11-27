@@ -16,14 +16,16 @@
 - Trackpad support: two-finger scroll moves the view, pinch zooms (also Safari gestures). `Ctrl` + wheel and the keys `+` `-` zoom.
 - Skill `/mini-spice` (`skill/SKILL.md`) with the commands new, update, open, list, netlist and update-skill.
 - `claude/integration.md`: the rules for Claude in a mini-spice project.
-- Tests: `tests/test_m2.py` (48 checks), `tests/test_package.py` (19 checks).
+- Tests: `tests/test_m2.py` (58 checks), `tests/test_package.py` (19 checks).
 
 ### Fixed (independent review)
 
 - Undo sets "undone" only if a record was undone and no error occurred. Undo messages go to `undoNotes`. The notes of Claude stay.
 - The review compares the full text of a model. Before, it compared only the first 4000 characters.
 - Undo and restore do not bring back a name that another sheet or model uses now.
-- Entries for the same record are merged. A changeset with more than 200 records is not undone.
+- Undo reads all records first and checks the names of the result. It refuses before any write if two sheets or models would get one name.
+- Records that an undo writes carry `changeset: "undo:<cid>"`. A second try then only saves the state, if that write failed.
+- Entries for the same record are merged only if their revisions follow on. A changeset with more than 200 records is not undone.
 - The undo result does not replace another dialog.
 
 ### Not yet present

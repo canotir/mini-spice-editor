@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-Version: 0.2.0. This file tells Claude how to read and change a mini-spice project. The full specification is the doc "mini-spice: specification v0.1".
+Version: 0.2.0. This file tells Claude how to read and change a mini-spice project. It is complete for this work: you do not need the specification doc.
 
 ## 1 Rules
 
@@ -28,6 +28,37 @@ Version: 0.2.0. This file tells Claude how to read and change a mini-spice proje
 - Each unit has these fields: `rev` (integer, +1 for each write), `by` (`"claude"` or `"you"`), `at` (ISO 8601, UTC), `changeset` (ID or `null`). The page also writes `byUser`. Claude does not write `byUser`.
 - Names: sheet and model names `^[A-Za-z][A-Za-z0-9_]{0,31}$`, not starting with `MS_`, unique in the project (any case). References `^[A-Za-z][A-Za-z0-9_]{0,15}$`, unique in the sheet.
 - Limits: a sheet has at most 200,000 characters of JSON. At most 64 sheets and 8 levels.
+
+### 2.1 Project record
+
+```json
+{"schema": 1, "title": "Inverting amplifier", "top": "s_main", "active": 0,
+ "analyses": [{"type": "tran", "step": "10u", "stop": "5m"},
+              {"type": "ac", "sweep": "dec", "points": 20, "fstart": "10", "fstop": "100k"},
+              {"type": "op"}]}
+```
+
+| Analysis | Fields |
+|---|---|
+| `op` | none |
+| `tran` | `step`, `stop`, optional `start` (values with SI prefixes) |
+| `ac` | `sweep` (`dec`, `oct` or `lin`), `points` (integer 1 to 100000), `fstart`, `fstop` |
+| `dc` | `source` (name of a `V` or `I` part of the top sheet, for example `V1`), `start`, `stop`, `step` |
+
+`active` is the index of the analysis that the netlist contains, or -1 for none. The netlist has at most one analysis, because LTspice runs only one.
+
+### 2.2 Model record
+
+```json
+{"name": "D1N_GEN", "kind": "subckt", "license": "CC0", "source": "own test data",
+ "text": ".subckt D1N_GEN A K\nD1 A K DX\n.model DX D(IS=1n)\n.ends D1N_GEN"}
+```
+
+- `kind` is `"model"` (exactly one `.model NAME TYPE(...)` line) or `"subckt"` (exactly one `.subckt NAME nodes` … `.ends` block).
+- The name in the text must be `name`. `license` is required. Examine the license before you add a model from a vendor.
+- Allowed lines: comments (`*`), `+` continuation lines, `.model`, `.subckt`, `.ends`, and in a subcircuit `.param` and element lines (first letter `R C L D Q M J E G F H V I X B K S W T`). All other dot commands, for example `.control`, `.include`, `.lib`, are refused.
+- Model use: `D` and `LED` take a `D` model or a 2-node subcircuit. `NPN` and `PNP` take that model type or a 3-node subcircuit (C B E). `NMOS` and `PMOS` take that type or a 3-node subcircuit (D G S). `OPAMP` takes a 3-node subcircuit (INP INN OUT).
+- Built-in models (do not create them): `MS_D`, `MS_LED`, `MS_NPN`, `MS_PNP`, `MS_NMOS`, `MS_PMOS`, `MS_OPAMP`.
 
 ## 3 Sheet format
 
@@ -99,8 +130,9 @@ Write one changeset for each turn that changes units. Write the units first, eac
 | `open`, `untested`, `notes` | Optional lists of short texts |
 
 - Use one entry for each unit. The page merges more entries for one unit.
-- At most 200 entries. The page does not undo a larger changeset.
-- The user can undo a changeset in the page. The page then writes the records of `baseRev` from the history back as new revisions. It sets `state: "undone"`, `undoNotes`, `undoneAt` and `undoneBy`. It does not change `notes`. Thus keep the history records of `baseRev` (section 4, step 2).
+- At most 200 records (after the page merges the entries for one record). The page does not undo a larger changeset.
+- The user can undo a changeset in the page. The page then writes the records of `baseRev` from the history back as new revisions, with `changeset: "undo:<cid>"`. It sets `state: "undone"`, `undoNotes`, `undoneAt` and `undoneBy`. It does not change `notes`. Thus keep the history records of `baseRev` (section 4, step 2).
+- The page merges entries for one record only if each entry starts at the revision where the one before ended. Thus give correct `baseRev` and `newRev` values.
 
 ## 7 Simulation
 

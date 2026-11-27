@@ -110,6 +110,20 @@ footer .ok{color:var(--wire)} footer .bad{color:var(--danger)}
 #toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:var(--text);color:var(--panel);padding:7px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:80vw}
 #toast.on{opacity:.95}
 #toast.err{background:var(--danger);color:#fff}
+#md .box.wide{max-width:940px}
+.acard{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
+.acard .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}
+.chip{font-size:11px;border:1px solid var(--line);border-radius:9px;padding:0 7px;color:var(--muted)}
+.st-applied{color:var(--wire);border-color:var(--wire)} .st-proposed{color:var(--accent);border-color:var(--accent)} .st-rejected{color:var(--danger);border-color:var(--danger)}
+.ctext p{margin:4px 0} .ctext code,.hint code{font-family:var(--mono);background:var(--bg);padding:0 3px;border-radius:3px}
+pre.diff{font:11.5px/1.45 var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;overflow:auto;max-height:320px;margin:6px 0;white-space:pre}
+pre.diff span{display:block} pre.diff .a,td.a{color:var(--wire)} pre.diff .d,td.d{color:var(--danger)} pre.diff .c{color:var(--muted)}
+#md h3{font-size:13px;margin:12px 0 4px}
+.rvnote{color:var(--warn);margin:4px 0}
+.hrow{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+#btnActivity.dot-after::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle}
+#cv .hl{fill:none;stroke:var(--warn);stroke-width:.2;stroke-dasharray:.5 .3}
 @media (max-width:900px){ main{grid-template-columns:54px 1fr} #side{display:none} body.side #side{display:flex;position:fixed;right:0;top:0;bottom:0;width:min(330px,90vw);z-index:15} }
 </style>
 </head>
@@ -124,13 +138,14 @@ footer .ok{color:var(--wire)} footer .bad{color:var(--danger)}
     <button id="btnRedo" title="Redo (Ctrl+Y)">Redo</button>
     <button id="btnAna" title="Analyses">Analysis</button>
     <button id="btnModels" title="User models">Models</button>
+    <button id="btnActivity" title="Changes by Claude: review and undo">Activity</button>
     <button id="btnExport" title="Export the netlist, a BOM or the sheet">Export</button>
     <button id="btnSide" title="Show the side panel" hidden>Panel</button>
     <button id="btnSave" class="primary" title="Save (Ctrl+S)">Save</button>
   </header>
   <div id="banner" class="bar" role="alert" hidden></div>
   <div id="conflict" class="bar" hidden><span id="conflictText"></span><span class="sp" style="flex:1"></span>
-    <button id="btnTheirs">Load theirs</button><button id="btnMine">Keep mine</button></div>
+    <button id="btnCompare">Compare</button><button id="btnTheirs">Load theirs</button><button id="btnMine">Keep mine</button></div>
   <main>
     <nav id="palette" aria-label="Tools"></nav>
     <section id="stage">
@@ -146,7 +161,7 @@ footer .ok{color:var(--wire)} footer .bad{color:var(--danger)}
     </section>
     <aside id="side">
       <section id="inspSec"><h3>Inspector</h3><div id="insp"></div></section>
-      <section id="sheetSec"><h3>Sheets<span class="sp"></span><button id="btnNewSheet" title="New sheet">New</button></h3><ul id="sheetList"></ul></section>
+      <section id="sheetSec"><h3>Sheets<span class="sp"></span><button id="btnRestoreSheet" title="Restore a deleted sheet from the history">Restore</button><button id="btnNewSheet" title="New sheet">New</button></h3><ul id="sheetList"></ul></section>
       <section id="netSec"><h3>Netlist<span class="sp"></span><span id="netState" class="hint"></span><button id="btnCopyNet" title="Copy the netlist">Copy</button></h3>
         <pre id="netText" tabindex="0" aria-label="Netlist of the edited circuit"></pre><ul id="problems"></ul></section>
     </aside>
@@ -804,6 +819,7 @@ const S = {
   base: { project: null, sheets: {}, models: {} },    // records as saved
   work: { project: null, sheets: {}, models: {} },    // working copies
   conflicts: new Map(), netRec: null, loaded: { project: false, sheets: false, models: false }, started: false,
+  changesets: [], activityOpen: null, hl: null, seenCsMem: '',
   cur: null, path: [], tool: 'select', ghost: { rot: 0, mirror: false, sheet: null }, sel: new Set(), lit: null,
   view: { x: 80, y: 60, z: 2.2 }, undo: {}, redo: {}, wire: null, drag: null, busy: 0, pointer: null,
 };
@@ -844,12 +860,15 @@ async function withRetry(fn){
 async function busy(fn){ S.busy++; renderStatus(); try { return await fn(); } finally { S.busy--; renderStatus(); } }
 
 /* ---------- modal ---------- */
-function modal(title, build){
-  const md = $('#md'), b = $('#mdB');
+let modalGen = 0;
+function modal(title, build, wide){
+  const md = $('#md'), b = $('#mdB'), gen = ++modalGen;
   $('#mdT').textContent = title; b.textContent = '';
+  $('#md .box').classList.toggle('wide', !!wide);
   md.hidden = false;
-  const close = () => { md.hidden = true; b.textContent = ''; };
-  build(b, close);
+  const close = () => { if (gen !== modalGen) return; md.hidden = true; b.textContent = ''; };
+  const alive = () => gen === modalGen && !md.hidden;   // false when another dialog replaced this one
+  build(b, close, alive);
   const f = b.querySelector('input,textarea,select,button.primary'); if (f) setTimeout(() => f.focus(), 0);
   return close;
 }
@@ -1101,6 +1120,7 @@ function renderItems(){
   (s.labels || []).forEach((o, i) => o && drawLabel(o, i, L));
   (s.ports || []).forEach((o, i) => o && drawPort(o, i, L));
   for (const [x, y] of junctions(s)) el('circle', { class: 'junc', cx: x, cy: y, r: .32 }, L);
+  drawHighlight(L, s);
   renderLit();
 }
 function renderLit(){
@@ -1256,11 +1276,14 @@ function renderSheets(){
     if (isDirty('sheets/' + sid)) el('span', { class: 'dot', title: 'Unsaved changes' }, li);
     if (sid === top) el('span', { class: 'tag' }, li, 'top');
     else if (editable()) { const b = el('button', { title: 'Use as the top sheet', style: 'padding:0 6px;font-size:11px' }, li, 'Set top'); b.onclick = e => { e.stopPropagation(); setTop(sid); }; }
+    if (S.mode === 'db') { const b = el('button', { title: 'Revisions of this sheet', 'data-a': 'hist', style: 'padding:0 6px;font-size:11px' }, li, 'History'); b.onclick = e => { e.stopPropagation(); historyDialog(sid); }; }
     if (editable() && sid !== top) { const b = el('button', { title: 'Delete the sheet', class: 'danger', style: 'padding:0 6px;font-size:11px' }, li, '×'); b.onclick = e => { e.stopPropagation(); deleteSheet(sid); }; }
     li.onclick = () => { S.path = [{ sid }]; openSheet(sid, true); };
   }
   for (const k of dirtyKeys()) if (k.startsWith('sheets/') && !S.work.sheets[k.slice(7)]) el('li', { class: 'hint' }, ul, 'Deleted, not saved: ' + ((S.base.sheets[k.slice(7)] || {}).name || k.slice(7)));
   $('#btnNewSheet').disabled = !editable() || !S.work.project;
+  $('#btnRestoreSheet').hidden = S.mode !== 'db';
+  $('#btnRestoreSheet').disabled = !editable();
 }
 function renderBanner(){
   const hits = C.safety(S.work);
@@ -1514,7 +1537,7 @@ document.addEventListener('keydown', e => {
   if (e.key === '/' && S.wire) { S.wire.hFirst = !S.wire.hFirst; renderOver(); return; }
   const step = 40;
   if (e.key.startsWith('Arrow')) { e.preventDefault(); if (e.key === 'ArrowLeft') S.view.x += step; if (e.key === 'ArrowRight') S.view.x -= step; if (e.key === 'ArrowUp') S.view.y += step; if (e.key === 'ArrowDown') S.view.y -= step; applyView(); return; }
-  if (e.key === 'Escape') { if (S.wire) { S.wire = null; renderOver(); return; } S.sel.clear(); S.lit = null; setTool('select'); render(); return; }
+  if (e.key === 'Escape') { if (S.wire) { S.wire = null; renderOver(); return; } S.hl = null; S.sel.clear(); S.lit = null; setTool('select'); render(); return; }
   const t = KEYS[e.key.toLowerCase()];
   if (t && !e.altKey) { e.preventDefault(); setTool(t); }
 });
@@ -1825,6 +1848,7 @@ function subscribe(){
     S.loaded[name] = true; afterRemote();
   }, lost);
   col('sheets'); col('models');
+  db.collection('changesets').onSnapshot(applyChangesets, () => {});
   db.doc('netlist/main').onSnapshot(s => { S.netRec = s.exists ? (s.data() || null) : null; renderStatus(); scheduleNetCheck(); }, () => {});
 }
 function persistLocal(saved){
@@ -1907,6 +1931,432 @@ async function start(){
   subscribe();
 }
 
+/* ---------- M2: changesets, Activity, review, undo, history ---------- */
+const RE_UNIT_PATH = /^(meta\/project|sheets\/s_[a-z0-9_]{1,32}|models\/m_[a-z0-9_]{1,32})$/;
+const CS_OPS = ['create', 'edit', 'delete'];
+const CS_STATES = ['applied', 'undone', 'proposed', 'accepted', 'rejected'];
+const MAX_CS_SHOWN = 100, MAX_TEXT_CHARS_SHOWN = 4000, MAX_DIFF_CELLS = 4e6;
+const SEEN_CS_KEY = 'mini-spice:v1:seen-cs';
+const keyOf = path => path === 'meta/project' ? 'project' : path;
+function unitName(path){
+  if (path === 'meta/project') return 'project settings';
+  const id = path.split('/')[1];
+  if (path.startsWith('sheets/')) { const s = S.work.sheets[id] || S.base.sheets[id]; return 'sheet ' + (s && s.name || id); }
+  const m = S.work.models[id] || S.base.models[id]; return 'model ' + (m && m.name || id);
+}
+// Only correct entries are used. Other entries stay in the record, but the page ignores them.
+function csEntries(cs){
+  return (Array.isArray(cs && cs.units) ? cs.units : []).filter(u => u && typeof u === 'object' && typeof u.unit === 'string' && RE_UNIT_PATH.test(u.unit)
+    && CS_OPS.includes(u.op) && Number.isInteger(u.baseRev) && u.baseRev >= 0 && (u.newRev === undefined || u.newRev === null || Number.isInteger(u.newRev)));
+}
+const textOf = (v, max) => typeof v === 'string' ? v.slice(0, max || MAX_TEXT_CHARS_SHOWN) : '';
+const listOf = v => Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 50) : [];
+function timeText(at){ const m = typeof at === 'string' && /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(at); return m ? m[1] + ' ' + m[2] + ' UTC' : ''; }
+// Summary text: **bold** and `code` only. All text goes in with textContent.
+function richText(parent, text){
+  const box = el('div', { class: 'ctext' }, parent);
+  for (const para of textOf(text).split(/\n{2,}/)) {
+    const p = el('p', null, box);
+    for (const part of para.split(/(\*\*[^*\n]{1,200}\*\*|`[^`\n]{1,200}`)/)) {
+      if (!part) continue;
+      if (/^\*\*.*\*\*$/.test(part)) el('b', null, p, part.slice(2, -2));
+      else if (/^`.*`$/.test(part)) el('code', null, p, part.slice(1, -1));
+      else p.appendChild(document.createTextNode(part));
+    }
+  }
+  return box;
+}
+
+/* ---------- diffs ---------- */
+const PART_FIELDS = ['type', 'value', 'model', 'sheet', 'rot', 'mirror', 'mpn', 'footprint'];
+const show = v => v === undefined || v === null || v === '' ? '' : typeof v === 'string' ? v : JSON.stringify(v);
+function partText(p){
+  const t = C.TYPES[p.type] || {};
+  const v = t.value ? show(p.value) : p.type === 'SHEET' ? ((S.work.sheets[p.sheet] || S.base.sheets[p.sheet] || {}).name || show(p.sheet)) : show(p.model);
+  return show(p.type) + (v ? ' ' + v : '') + ' at (' + p.x + ',' + p.y + ')';
+}
+function countDiff(a, b, key){
+  const m = new Map();
+  for (const x of a || []) if (x) { const k = key(x); m.set(k, (m.get(k) || 0) - 1); }
+  for (const x of b || []) if (x) { const k = key(x); m.set(k, (m.get(k) || 0) + 1); }
+  let add = 0, del = 0;
+  for (const [, n] of m) { if (n > 0) add += n; else del -= n; }
+  return { add, del, map: m };
+}
+// Rows: [change, item, before, after]. refs: refs of parts that were added or changed (for "Show on sheet").
+function sheetDiff(a, b){
+  a = a || {}; b = b || {};
+  const rows = [], refs = new Set();
+  if (show(a.name) !== show(b.name)) rows.push(['Sheet renamed', '', show(a.name), show(b.name)]);
+  const byRef = list => { const m = new Map(); for (const p of Array.isArray(list) ? list : []) if (p && typeof p.ref === 'string') m.set(p.ref.toUpperCase(), p); return m; };
+  const pa = byRef(a.parts), pb = byRef(b.parts);
+  for (const [k, p] of pb) {
+    const o = pa.get(k);
+    if (!o) { rows.push(['Part added', p.ref, '', partText(p)]); refs.add(k); continue; }
+    for (const f of PART_FIELDS) if (show(o[f]) !== show(p[f])) { rows.push(['Part changed', p.ref + ': ' + f, show(o[f]), show(p[f])]); refs.add(k); }
+    if (o.x !== p.x || o.y !== p.y) { rows.push(['Part moved', p.ref, '(' + o.x + ',' + o.y + ')', '(' + p.x + ',' + p.y + ')']); refs.add(k); }
+  }
+  for (const [k, o] of pa) if (!pb.has(k)) rows.push(['Part removed', o.ref, partText(o), '']);
+  const wd = countDiff(a.wires, b.wires, w => Array.isArray(w.a) && Array.isArray(w.b) ? [w.a + '', w.b + ''].sort().join(' to ') : '?');
+  if (wd.add || wd.del) rows.push(['Wires', '', wd.del ? wd.del + ' removed' : '', wd.add ? wd.add + ' added' : '']);
+  const ld = countDiff(a.labels, b.labels, l => show(l.name) + ' at (' + l.x + ',' + l.y + ')');
+  for (const [k, n] of ld.map) if (n) rows.push([n > 0 ? 'Label added' : 'Label removed', k, n < 0 ? k : '', n > 0 ? k : '']);
+  const gd = countDiff(a.grounds, b.grounds, g => g.x + ',' + g.y);
+  if (gd.add || gd.del) rows.push(['Grounds', '', gd.del ? gd.del + ' removed' : '', gd.add ? gd.add + ' added' : '']);
+  const byName = list => { const m = new Map(); (Array.isArray(list) ? list : []).forEach((p, i) => { if (p && typeof p.name === 'string') m.set(p.name.toUpperCase(), { p, i }); }); return m; };
+  const oa = byName(a.ports), ob = byName(b.ports);
+  for (const [k, { p, i }] of ob) {
+    const o = oa.get(k);
+    if (!o) { rows.push(['Port added', p.name, '', show(p.dir) + ', node ' + (i + 1)]); continue; }
+    if (show(o.p.dir) !== show(p.dir)) rows.push(['Port changed', p.name + ': dir', show(o.p.dir), show(p.dir)]);
+    if (o.i !== i) rows.push(['Port order', p.name, 'node ' + (o.i + 1), 'node ' + (i + 1)]);
+    if (o.p.x !== p.x || o.p.y !== p.y) rows.push(['Port moved', p.name, '(' + o.p.x + ',' + o.p.y + ')', '(' + p.x + ',' + p.y + ')']);
+  }
+  for (const [k, { p }] of oa) if (!ob.has(k)) rows.push(['Port removed', p.name, show(p.dir), '']);
+  return { rows, refs };
+}
+function unitDiff(path, a, b){
+  if (path.startsWith('sheets/')) return sheetDiff(a, b);
+  const rows = [];
+  const fields = path === 'meta/project' ? ['title', 'top', 'active', 'analyses'] : ['name', 'kind', 'license', 'source'];
+  for (const f of fields) if (show((a || {})[f]) !== show((b || {})[f])) rows.push([path === 'meta/project' ? 'Project changed' : 'Model changed', f, show((a || {})[f]).slice(0, 200), show((b || {})[f]).slice(0, 200)]);
+  const text = path.startsWith('models/') && textOf((a || {}).text) !== textOf((b || {}).text) ? [textOf((a || {}).text), textOf((b || {}).text)] : null;
+  return { rows, refs: new Set(), text };
+}
+// Line diff with the longest common subsequence. Returns [{t: ' '|'+'|'-', s}], or null if the texts are too long.
+function lineDiff(x, y){
+  const a = String(x || '').split('\n'), b = String(y || '').split('\n');
+  const n = a.length, m = b.length;
+  if (n * m > MAX_DIFF_CELLS) return null;
+  const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { out.push({ t: ' ', s: a[i] }); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) out.push({ t: '-', s: a[i++] });
+    else out.push({ t: '+', s: b[j++] });
+  }
+  while (i < n) out.push({ t: '-', s: a[i++] });
+  while (j < m) out.push({ t: '+', s: b[j++] });
+  return out;
+}
+function drawLineDiff(parent, a, b, context){
+  const d = lineDiff(a, b);
+  const pre = el('pre', { class: 'diff' }, parent);
+  if (!d) { pre.textContent = 'The texts are too long to compare here.'; return; }
+  const keep = new Set();
+  d.forEach((x, k) => { if (x.t !== ' ') for (let q = k - (context || 2); q <= k + (context || 2); q++) keep.add(q); });
+  let gap = false;
+  d.forEach((x, k) => {
+    if (!keep.has(k)) { if (!gap) el('span', { class: 'c' }, pre, '…'); gap = true; return; }
+    gap = false;
+    el('span', { class: x.t === '+' ? 'a' : x.t === '-' ? 'd' : 'c' }, pre, x.t + ' ' + x.s);
+  });
+  if (!keep.size) pre.textContent = 'No difference.';
+}
+function drawRows(parent, rows){
+  if (!rows.length) { el('p', { class: 'hint' }, parent, 'No difference in this record.'); return; }
+  const tb = el('table', { class: 'dtab' }, parent);
+  const hr = el('tr', null, tb); for (const h of ['Change', 'Item', 'Before', 'After']) el('th', null, hr, h);
+  for (const r of rows.slice(0, 300)) { const tr = el('tr', null, tb); r.forEach((c, i) => el('td', { class: i === 2 && c ? 'd' : i === 3 && c ? 'a' : null }, tr, c)); }
+  if (rows.length > 300) el('p', { class: 'hint' }, parent, (rows.length - 300) + ' more rows are not shown.');
+}
+
+/* ---------- history records ---------- */
+async function histRec(key, rev){
+  try {
+    const d = await withRetry(() => S.db.doc('history/' + histKey(key) + '@' + rev).get());
+    const v = d.exists ? d.data() : null;
+    return v && v.record && typeof v.record === 'object' && !Array.isArray(v.record) ? v.record : null;
+  } catch (e) { return null; }
+}
+async function histList(key){
+  const snap = await withRetry(() => S.db.collection('history').where('unit', '==', recPath(key)).get());
+  return snap.docs.map(d => d.data()).filter(v => v && Number.isInteger(v.rev) && v.record && typeof v.record === 'object').sort((a, b) => b.rev - a.rev);
+}
+const needDb = (b, what) => { el('p', null, b, what + ' needs the project database. It is not available in browser-only mode.'); };
+
+/* ---------- Activity ---------- */
+function applyChangesets(snap){
+  const list = [];
+  for (const d of snap.docs) {
+    const v = d.data();
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+    list.push({ id: d.id, v });
+  }
+  list.sort((x, y) => (textOf(y.v.at) > textOf(x.v.at) ? 1 : textOf(y.v.at) < textOf(x.v.at) ? -1 : 0) || ((+y.v.n || 0) - (+x.v.n || 0)));
+  S.changesets = list;
+  renderActivityDot();
+  if (S.activityOpen) S.activityOpen();
+}
+function seenCs(){ try { return localStorage.getItem(SEEN_CS_KEY) || ''; } catch (e) { return S.seenCsMem || ''; } }
+function setSeenCs(at){ S.seenCsMem = at; try { localStorage.setItem(SEEN_CS_KEY, at); } catch (e) { /* memory only */ } }
+function renderActivityDot(){
+  const seen = seenCs();
+  const fresh = (S.changesets || []).some(c => c.v.by === 'claude' && textOf(c.v.at) > seen);
+  $('#btnActivity').classList.toggle('dot-after', fresh);
+}
+function stateChip(parent, state){
+  const st = CS_STATES.includes(state) ? state : 'unknown';
+  el('span', { class: 'chip st-' + st }, parent, st);
+}
+function activityDialog(){
+  modal('Activity', (b, close) => {
+    if (S.mode !== 'db') { needDb(b, 'Activity'); el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close; return; }
+    el('p', { class: 'hint' }, b, 'Changes that Claude made, newest first. Review a change, or undo it while the records did not change later.');
+    const list = el('div', { id: 'alist' }, b);
+    const draw = () => {
+      list.textContent = '';
+      const cs = (S.changesets || []).slice(0, MAX_CS_SHOWN);
+      if (!cs.length) el('p', null, list, 'No changesets yet.');
+      for (const { id, v } of cs) {
+        const card = el('div', { class: 'acard', 'data-cs': id }, list);
+        const head = el('div', { class: 'head' }, card);
+        el('b', null, head, '#' + (Number.isInteger(v.n) ? v.n : '?'));
+        stateChip(head, v.state);
+        el('span', { class: 'hint' }, head, (v.by === 'claude' ? 'Claude' : v.by === 'you' ? 'You' : 'Unknown') + (timeText(v.at) ? ' · ' + timeText(v.at) : ''));
+        richText(card, v.summary);
+        const chips = el('div', { class: 'chips' }, card);
+        for (const u of csEntries(v)) el('span', { class: 'chip' }, chips, u.op + ' ' + unitName(u.unit) + (u.op === 'edit' ? ' (rev ' + u.baseRev + ' → ' + (u.newRev ?? '?') + ')' : ''));
+        const t = v.tests && typeof v.tests === 'object' ? v.tests : null;
+        if (t) {
+          const line = el('div', { class: 'hint' }, card, 'Tests: ' + textOf(t.state, 40) + (t.command ? ' · ' : ''));
+          if (t.command) el('code', null, line, textOf(t.command, 200));
+          if (t.log) { const det = el('details', null, card); el('summary', null, det, 'Test log'); el('pre', { class: 'diff' }, det, textOf(t.log)); }
+        }
+        const lst = (label, arr) => { if (!arr.length) return; const d = el('div', { class: 'hint' }, card, label + ': '); const ul = el('ul', null, d); for (const x of arr) el('li', null, ul, x); };
+        lst('Open points', listOf(v.open)); lst('Not tested', listOf(v.untested)); lst('Notes', listOf(v.notes));
+        const r = el('div', { class: 'btns' }, card);
+        el('button', { 'data-ra': 'review' }, r, 'Review').onclick = () => reviewDialog(id);
+      }
+    };
+    draw();
+    S.activityOpen = draw;
+    const r = el('div', { class: 'btns' }, b);
+    el('button', null, r, 'Close').onclick = () => { S.activityOpen = null; close(); };
+    const newest = (S.changesets || []).map(c => textOf(c.v.at)).sort().pop();
+    if (newest) setSeenCs(newest);
+    renderActivityDot();
+  }, true);
+}
+// The records before and after a changeset entry, with notes for later changes.
+async function entryRecords(u){
+  const key = keyOf(u.unit), cur = getUnit('base', key), notes = [];
+  const old = u.op === 'create' ? null : await histRec(key, u.baseRev);
+  if (u.op !== 'create' && !old) notes.push('The revision ' + u.baseRev + ' is not in the history any more.');
+  let nw = null;
+  if (u.op !== 'delete') {
+    if (cur && Number.isInteger(u.newRev) && (+cur.rev || 0) === u.newRev) nw = cur;
+    else {
+      nw = Number.isInteger(u.newRev) ? await histRec(key, u.newRev) : null;
+      notes.push(cur ? 'The ' + unitName(u.unit) + ' changed after this changeset (now rev ' + cur.rev + ').' : 'The ' + unitName(u.unit) + ' was deleted after this changeset.');
+    }
+  } else if (cur) notes.push('The ' + unitName(u.unit) + ' exists again.');
+  return { key, old, nw, notes };
+}
+function stateWith(base, recs, which){
+  const st = clone({ project: base.project, sheets: base.sheets, models: base.models });
+  for (const r of recs) {
+    const v = r[which];
+    if (r.key === 'project') st.project = v ? clone(v) : null;
+    else { const [c, id] = r.key.split('/'); if (v) st[c][id] = clone(v); else delete st[c][id]; }
+  }
+  return st;
+}
+function reviewDialog(cid){
+  const item = (S.changesets || []).find(c => c.id === cid);
+  if (!item) return;
+  const v = item.v;
+  modal('Changeset #' + (Number.isInteger(v.n) ? v.n : '?'), async (b, close, alive) => {
+    const wait = el('p', { class: 'hint' }, b, 'Loading the revisions…');
+    const entries = csEntries(v);
+    const recs = [];
+    for (const u of entries) recs.push({ u, ...(await entryRecords(u)) });
+    if (!alive()) return;
+    wait.remove();
+    richText(b, v.summary);
+    let hl = null;
+    for (const r of recs) {
+      const sec = el('div', { class: 'rvf' }, b);
+      el('h3', null, sec, unitName(r.u.unit) + ': ' + r.u.op + (r.u.op === 'edit' ? ' (rev ' + r.u.baseRev + ' → ' + (r.u.newRev ?? '?') + ')' : ''));
+      for (const n of r.notes) el('p', { class: 'rvnote' }, sec, n);
+      const d = unitDiff(r.u.unit, r.old, r.nw);
+      drawRows(sec, d.rows);
+      if (d.text) drawLineDiff(sec, d.text[0], d.text[1]);
+      if (!hl && r.u.unit.startsWith('sheets/') && d.refs.size && r.nw) hl = { sid: r.u.unit.slice(7), refs: d.refs };
+    }
+    if (!entries.length) el('p', null, b, 'This changeset lists no records.');
+    if (entries.length) {
+      const before = C.makeNetlist(stateWith(S.base, recs, 'old')), after = C.makeNetlist(stateWith(S.base, recs, 'nw'));
+      const det = el('details', null, b);
+      el('summary', null, det, 'Netlist difference');
+      drawLineDiff(det, before.ok ? before.text : '(netlist with errors)', after.ok ? after.text : '(netlist with errors)', 1);
+    }
+    const r = el('div', { class: 'btns' }, b);
+    if (hl && S.work.sheets[hl.sid]) el('button', null, r, 'Show on sheet').onclick = () => { close(); showOnSheet(hl); };
+    if (v.state === 'applied' && editable() && entries.length) el('button', { class: 'danger' }, r, 'Undo this changeset').onclick = () => confirmUndo(cid, b, close);
+    if (v.state === 'proposed') el('p', { class: 'hint' }, b, 'This is a proposal. Apply and reject come in a later version (M4).');
+    el('button', null, r, 'Close').onclick = close;
+  }, true);
+}
+function confirmUndo(cid, b, close){
+  b.textContent = '';
+  el('p', null, b, 'Undo this changeset? The page writes the old revisions back as new revisions. Records that changed later stay as they are.');
+  const r = el('div', { class: 'btns' }, b);
+  el('button', { class: 'danger' }, r, 'Undo').onclick = async () => {
+    r.querySelectorAll('button').forEach(x => x.disabled = true);
+    const res = await busy(() => undoChangeset(cid));
+    b.textContent = '';
+    $('#mdT').textContent = res.refused ? 'Changeset not undone' : 'Changeset undone';
+    el('p', null, b, res.refused || (res.notes.length ? 'Some records were not undone:' : 'All records were undone.'));
+    if (res.notes && res.notes.length) { const ul = el('ul', null, b); for (const n of res.notes) el('li', null, ul, n); }
+    el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close;
+  };
+  el('button', null, r, 'Cancel').onclick = close;
+}
+async function undoChangeset(cid){
+  const ref = S.db.doc('changesets/' + cid);
+  let cs;
+  try { const snap = await withRetry(() => ref.get()); cs = snap.exists ? snap.data() : null; } catch (e) { return { refused: 'Could not read the changeset (' + (e && e.code) + ').' }; }
+  if (!cs || cs.state !== 'applied') return { refused: 'The changeset is not in the state "applied" any more.' };
+  const entries = csEntries(cs);
+  const blocked = entries.map(u => keyOf(u.unit)).filter(k => isDirty(k) || S.conflicts.has(k));
+  if (blocked.length) return { refused: 'Save or discard your edits first: ' + blocked.map(k => unitName(recPath(k))).join(', ') + '.' };
+  const notes = [];
+  for (const u of entries.slice().reverse()) {
+    const key = keyOf(u.unit), name = unitName(u.unit), dref = S.db.doc(u.unit);
+    try {
+      const cur = await withRetry(() => dref.get());
+      const curData = cur.exists ? cur.data() : null, curRev = curData ? +curData.rev || 0 : 0;
+      const rec = (old, rev) => ({ ...strip(old), rev, by: 'you', byUser: S.uid || null, at: nowIso(), changeset: null });
+      if (u.op === 'create') {
+        if (!curData || curRev !== u.newRev) { notes.push('The ' + name + ' was not undone: it changed later.'); continue; }
+        await saveHistory(key, curData); await withRetry(() => dref.delete());
+      } else if (u.op === 'edit') {
+        if (!curData || curRev !== u.newRev) { notes.push('The ' + name + ' was not undone: it changed later.'); continue; }
+        const old = await histRec(key, u.baseRev);
+        if (!old) { notes.push('The ' + name + ' was not undone: revision ' + u.baseRev + ' is not in the history.'); continue; }
+        await saveHistory(key, curData); await withRetry(() => dref.set(rec(old, curRev + 1)));
+      } else {
+        if (curData) { notes.push('The ' + name + ' was not restored: it exists again.'); continue; }
+        const old = await histRec(key, u.baseRev);
+        if (!old) { notes.push('The ' + name + ' was not restored: revision ' + u.baseRev + ' is not in the history.'); continue; }
+        const rev = (await lastHistRev(key)) + 1;
+        await withRetry(() => dref.set(rec(old, rev)));
+      }
+    } catch (e) { notes.push('The ' + name + ' was not undone (' + (e && e.code || 'error') + ').'); }
+  }
+  try { await withRetry(() => ref.set({ ...cs, state: 'undone', notes, undoneAt: nowIso(), undoneBy: 'you' })); }
+  catch (e) { notes.push('The state of the changeset was not written (' + (e && e.code) + ').'); }
+  return { notes };
+}
+function showOnSheet(hl){
+  S.hl = hl;
+  if (S.cur !== hl.sid) { S.path = [{ sid: hl.sid }]; openSheet(hl.sid, true); } else render();
+  toast('Changed parts have a dashed outline. Press Esc to remove it.');
+}
+function drawHighlight(L, s){
+  if (!S.hl || S.hl.sid !== S.cur) return;
+  for (const p of s.parts || []) {
+    if (!p || typeof p.ref !== 'string' || !S.hl.refs.has(p.ref.toUpperCase()) || !C.TYPES[p.type]) continue;
+    const b = p.type === 'SHEET' ? [0, 0, 8, C.blockShape(S.work.sheets[p.sheet]).h] : BBOX[p.type];
+    const r = rotBox(b, p.rot, p.mirror === true);
+    el('rect', { class: 'hl', x: p.x + r[0] - .6, y: p.y + r[1] - .6, width: r[2] - r[0] + 1.2, height: r[3] - r[1] + 1.2, rx: .4 }, L);
+  }
+}
+
+/* ---------- sheet history and restore ---------- */
+function historyDialog(sid){
+  const key = 'sheets/' + sid, name = (S.work.sheets[sid] || S.base.sheets[sid] || {}).name || sid;
+  modal('History of sheet ' + name, async (b, close, alive) => {
+    if (S.mode !== 'db') { needDb(b, 'The history'); el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close; return; }
+    let list = [];
+    try { list = await histList(key); } catch (e) { el('p', { class: 'hint err' }, b, 'Could not read the history (' + (e && e.code) + ').'); }
+    if (!alive()) return;
+    const cur = S.base.sheets[sid];
+    el('p', { class: 'hint' }, b, 'The project keeps the last ' + HISTORY_KEEP + ' revisions. Current revision: ' + (cur ? cur.rev : 'none') + '.');
+    if (!list.length) el('p', null, b, 'No older revisions.');
+    for (const h of list) {
+      const row = el('div', { class: 'hrow' }, b);
+      const r = h.record;
+      el('span', null, row, 'rev ' + h.rev + ' · ' + (r.by === 'claude' ? 'Claude' : r.by === 'you' ? 'You' : '?') + (timeText(r.at) ? ' · ' + timeText(r.at) : ''));
+      el('span', { style: 'flex:1' }, row);
+      el('button', { 'data-v': 'cmp:' + h.rev }, row, 'Compare').onclick = () => compareDialog('Sheet ' + name + ': rev ' + h.rev + ' and your current sheet', key, r, S.work.sheets[sid] || null, () => historyDialog(sid), editable() ? () => restoreRev(sid, h.rev, r) : null);
+    }
+    el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close;
+  }, true);
+}
+function compareDialog(title, key, before, after, back, restore){
+  modal(title, (b, close) => {
+    el('p', { class: 'hint' }, b, 'Before: the older revision. After: your current version.');
+    const d = unitDiff(recPath(key), before, after);
+    drawRows(b, d.rows);
+    if (d.text) drawLineDiff(b, d.text[0], d.text[1]);
+    const r = el('div', { class: 'btns' }, b);
+    if (restore) el('button', { class: 'primary' }, r, 'Restore this revision').onclick = () => { close(); restore(); };
+    if (back) el('button', null, r, 'Back').onclick = back;
+    el('button', null, r, 'Close').onclick = close;
+  }, true);
+}
+function restoreRev(sid, rev, rec){
+  const content = strip(clone(rec));
+  if (S.work.sheets[sid]) {
+    const prev = S.cur; S.cur = sid;
+    mutate(s => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, content); });
+    S.cur = prev;
+  } else { S.work.sheets[sid] = content; changed(); }
+  S.path = [{ sid }]; openSheet(sid, true);
+  toast('Revision ' + rev + ' is now an unsaved edit. Save to keep it, or undo it.');
+}
+function restoreDeletedDialog(){
+  modal('Restore a deleted sheet', async (b, close, alive) => {
+    if (S.mode !== 'db') { needDb(b, 'Restore'); el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close; return; }
+    const latest = new Map();
+    try {
+      const snap = await withRetry(() => S.db.collection('history').get());
+      for (const d of snap.docs) {
+        const v = d.data();
+        if (!v || typeof v.unit !== 'string' || !/^sheets\/s_[a-z0-9_]{1,32}$/.test(v.unit) || !Number.isInteger(v.rev) || !v.record || typeof v.record !== 'object') continue;
+        const sid = v.unit.slice(7);
+        if (S.base.sheets[sid] || S.work.sheets[sid]) continue;
+        if (!latest.has(sid) || latest.get(sid).rev < v.rev) latest.set(sid, v);
+      }
+    } catch (e) { el('p', { class: 'hint err' }, b, 'Could not read the history (' + (e && e.code) + ').'); }
+    if (!alive()) return;
+    if (!latest.size) el('p', null, b, 'No deleted sheets in the history.');
+    for (const [sid, v] of latest) {
+      const row = el('div', { class: 'hrow' }, b);
+      el('span', null, row, show(v.record.name) + ' (rev ' + v.rev + (timeText(v.record.at) ? ', ' + timeText(v.record.at) : '') + ')');
+      el('span', { style: 'flex:1' }, row);
+      el('button', { disabled: !editable() }, row, 'Restore').onclick = () => {
+        const nm = String(v.record.name || '');
+        const e = C.validSheetName(nm) ? (nameTaken(nm, sid) ? 'The name ' + nm + ' is used now. Rename the other sheet first.' : '') : 'The old sheet name is not correct.';
+        if (e) { toast(e, 'err'); return; }
+        S.work.sheets[sid] = strip(clone(v.record)); close(); changed();
+        S.path = [{ sid }]; openSheet(sid, true);
+        toast('Sheet ' + nm + ' is restored as an unsaved edit. Save to keep it.');
+      };
+    }
+    el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close;
+  }, true);
+}
+function conflictCompare(){
+  modal('Compare with the other revision', (b, close) => {
+    el('p', { class: 'hint' }, b, 'Before: the other revision in the project. After: your unsaved edits.');
+    for (const [k, remote] of S.conflicts) {
+      el('h3', null, b, unitName(recPath(k)) + (remote ? ' (their rev ' + remote.rev + ', by ' + (remote.by === 'claude' ? 'Claude' : show(remote.by) || '?') + ')' : ' (deleted in the project)'));
+      const d = unitDiff(recPath(k), remote, getUnit('work', k));
+      drawRows(b, d.rows);
+      if (d.text) drawLineDiff(b, d.text[0], d.text[1]);
+    }
+    const r = el('div', { class: 'btns' }, b);
+    el('button', null, r, 'Load theirs').onclick = () => { close(); $('#btnTheirs').click(); };
+    el('button', null, r, 'Keep mine').onclick = () => { close(); $('#btnMine').click(); };
+    el('button', null, r, 'Close').onclick = close;
+  }, true);
+}
+
 /* ---------- top bar ---------- */
 $('#title').onchange = e => { if (!S.work.project) return; S.work.project.title = e.target.value.trim().slice(0, 80); changed(); };
 $('#btnSave').onclick = save;
@@ -1915,6 +2365,9 @@ $('#btnRedo').onclick = () => undoRedo(true);
 $('#btnModels').onclick = modelsDialog;
 $('#btnAna').onclick = analysisDialog;
 $('#btnExport').onclick = exportDialog;
+$('#btnActivity').onclick = activityDialog;
+$('#btnCompare').onclick = conflictCompare;
+$('#btnRestoreSheet').onclick = restoreDeletedDialog;
 $('#btnNewSheet').onclick = () => newSheet();
 $('#btnCopyNet').onclick = () => copyText($('#netText').textContent);
 $('#btnSide').onclick = () => document.body.classList.toggle('side');

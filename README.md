@@ -4,7 +4,7 @@
 
 mini-spice is a schematic editor in one HTML file. It runs as a claude.ai artifact with a project database. The page keeps a hierarchical schematic and a SPICE netlist in the database. Claude reads and edits both. mini-spice is a jelk package.
 
-Status: prototype 0.1.0 (milestone M1). The specification is the doc "mini-spice: specification v0.1".
+Status: version 0.2.0 (milestones M1 and M2). The specification is the doc "mini-spice: specification v0.1".
 
 ## Safety
 
@@ -40,6 +40,9 @@ If the database is not available, the page starts in browser-only mode. The stat
 - Values accept SI prefixes: `4k7`, `10k`, `100n`, `2.2u`, `1M` (mega), `10m` (milli).
 - The side panel shows the live netlist and its problems.
 - **Export** gives the netlist (`.cir`), a BOM (`.csv`) and the sheet (`.svg`).
+- **Activity** shows the changesets of Claude. Select **Review** to see the changes and the netlist difference. Select **Undo this changeset** to write the old revisions back.
+- **History** in the sheet list shows the last 5 revisions of a sheet. You can compare or restore a revision. **Restore** brings back a deleted sheet.
+- If the conflict bar appears, select **Compare** to see your edits and the other revision.
 
 ## Netlist for Claude
 
@@ -56,9 +59,10 @@ python3 claude/netlist.py state.json > circuit.cir
 ```sh
 python3 tests/test_netlist.py   # page core (Node.js) and netlist.py against the expected files
 python3 tests/test_page.py      # browser tests with a mock database (Playwright, Chrome)
+python3 tests/test_m2.py        # browser tests for changesets, history and restore
 ```
 
-Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 55 of 55 browser checks passed. Not tested: ngspice, LTspice, touch input, the real claude.ai database.
+Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 55 of 55 checks in `test_page.py` and 38 of 38 checks in `test_m2.py` passed. Not tested: ngspice, LTspice, touch input, the real claude.ai database.
 
 ## Files that are not present yet
 

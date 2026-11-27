@@ -2,6 +2,23 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
+## 0.2.0 (milestone M2), 2026-11-27
+
+### Added
+
+- Activity dialog: the changesets of Claude, newest first, with summary, records, tests, open points and notes. A dot on the button marks new changesets.
+- Review of a changeset: a table of changes for each record (parts, wires, labels, grounds, ports, project and model fields) and the difference of the netlist.
+- "Show on sheet": a dashed outline around the parts that were added or changed. `Esc` removes it.
+- Undo of a changeset. The page writes the old revisions back as new revisions. It skips records that changed later and writes notes. It refuses a changeset that is not "applied" any more, and records with unsaved edits.
+- History dialog for each sheet: the last 5 revisions, compare with the current sheet, restore as an unsaved edit.
+- Restore of a deleted sheet from the history. The revision numbers continue.
+- Compare button in the conflict bar.
+- Tests: `tests/test_m2.py` (38 checks).
+
+### Not yet present
+
+- Apply and reject of proposals (M4). The page shows proposals, but cannot apply them yet.
+
 ## 0.1.0 (prototype, milestone M1), 2026-11-27
 
 ### Added

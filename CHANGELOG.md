@@ -4,7 +4,7 @@
 
 ## 0.1.0 (not released yet)
 
-The first version. It contains the milestones M1 to M3 of the specification, the skill and the integration doc.
+The first version. It contains the milestones M1 to M3 of the specification (`docs/specification.md`), the skill and the integration doc.
 
 ### Added
 
@@ -12,7 +12,7 @@ The first version. It contains the milestones M1 to M3 of the specification, the
 - Hierarchy: child sheets become subcircuits. Open a block with a double click. Sheet path in the top bar.
 - Wires with automatic corners. Moving, turning and mirroring a part keep its connections: wires stretch, labels and grounds go with the pins, and a pin in the middle of a wire gets a new wire.
 - Trackpad support: two-finger scroll moves the view, pinch zooms (also Safari gestures). `Ctrl` + wheel and the keys `+` `-` zoom.
-- Netlist algorithm 1 (spec section 5) in the page and in `claude/netlist.py`, with the same output.
+- Netlist algorithm 1 (`docs/specification.md`, section 5) in the page and in `claude/netlist.py`, with the same output.
 - Database sync: units `meta/project`, `sheets/*`, `models/*`, history of 5 revisions, record `netlist/main` with `sources`.
 - Conflict bar: Load theirs, Keep mine, Compare.
 - Browser-only mode with `localStorage`.

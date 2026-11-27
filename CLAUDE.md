@@ -12,6 +12,7 @@ mini-spice is a jelk package: a schematic editor in one HTML file, plus a skill.
 - `skill/SKILL.md`: the Claude skill `/mini-spice` that creates, updates, opens and lists mini-spice artifacts.
 - `jelk.json`: the package manifest for jelk.
 - `tests/`: netlist fixtures, browser tests, database mock, screenshot script.
+- `docs/specification.md`: the specification. Code comments such as "spec section 5" refer to it.
 - `docs/screenshots/`: the pictures in the README.
 
 ## Hardware
@@ -37,9 +38,10 @@ None.
 - Keep the page in one file. Do not add external code, fonts or images.
 - The page and `claude/netlist.py` must give the same netlist text. Change both in the same commit. Run `tests/test_netlist.py`.
 - Write all data from the database with `textContent` or attributes, never as HTML.
-- Do not change the netlist output without a new algorithm number (spec section 5) and new expected files.
+- Do not change the netlist output without a new algorithm number (`docs/specification.md`, section 5) and new expected files.
 - After a change of the page, run `python3 tests/make_screenshots.py` and examine the pictures before you commit them.
 - Do not put artifact IDs, links or personal data into the repository.
+- Change `docs/specification.md` when you change the data model, the netlist algorithm or the behaviour of the page.
 
 ## Release
 The version number is in these locations. Change all of them for each release.

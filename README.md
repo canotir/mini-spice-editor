@@ -4,7 +4,7 @@
 
 mini-spice is a schematic editor in one HTML file. It runs as a claude.ai artifact with a project database. The page keeps a hierarchical schematic and a SPICE netlist in the database. Claude reads and edits both. mini-spice is a jelk package.
 
-Status: version 0.2.0 (milestones M1 and M2). The specification is the doc "mini-spice: specification v0.1".
+Status: version 0.1.0, not released yet (milestones M1 and M2). The specification is the doc "mini-spice: specification v0.1".
 
 ## Screenshots
 

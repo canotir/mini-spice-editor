@@ -7,7 +7,7 @@
 <title>mini-spice</title>
 <!--
   mini-spice 0.1.0: a single-file schematic editor. The schematic and a SPICE netlist are stored in this
-  artifact's project database, so Claude can read and edit them. Specification: "mini-spice: specification v0.1".
+  artifact's project database, so Claude can read and edit them. Specification: docs/specification.md.
   This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary,
   revised by a human. Examine it before use.
   License: MIT. The page uses no external code, fonts or images. All symbols are own drawings.
@@ -110,7 +110,44 @@ footer .ok{color:var(--wire)} footer .bad{color:var(--danger)}
 #toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:var(--text);color:var(--panel);padding:7px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:80vw}
 #toast.on{opacity:.95}
 #toast.err{background:var(--danger);color:#fff}
-@media (max-width:900px){ main{grid-template-columns:54px 1fr} #side{display:none} body.side #side{display:flex;position:fixed;right:0;top:0;bottom:0;width:min(330px,90vw);z-index:15} }
+#md .box.wide{max-width:940px}
+.acard{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
+.acard .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}
+.chip{font-size:11px;border:1px solid var(--line);border-radius:9px;padding:0 7px;color:var(--muted)}
+.st-applied{color:var(--wire);border-color:var(--wire)} .st-proposed{color:var(--accent);border-color:var(--accent)} .st-rejected{color:var(--danger);border-color:var(--danger)}
+.ctext p{margin:4px 0} .ctext code,.hint code{font-family:var(--mono);background:var(--bg);padding:0 3px;border-radius:3px}
+pre.diff{font:11.5px/1.45 var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;overflow:auto;max-height:320px;margin:6px 0;white-space:pre}
+pre.diff span{display:block} pre.diff .a,td.a{color:var(--wire)} pre.diff .d,td.d{color:var(--danger)} pre.diff .c{color:var(--muted)}
+#md h3{font-size:13px;margin:12px 0 4px}
+.rvnote{color:var(--warn);margin:4px 0}
+.hrow{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+#btnActivity.dot-after::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle}
+#cv .hl{fill:none;stroke:var(--warn);stroke-width:.2;stroke-dasharray:.5 .3}
+#cpanel{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:8px 10px;min-height:0}
+main.cm-open{grid-template-columns:62px 1fr 340px 330px}
+#cpanel[hidden]{display:none}
+#cpanel .chdr{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+#cpanel .cfilter{display:flex;gap:4px;margin:4px 0}
+#cpanel .cfilter button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.csheet{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:10px 0 2px}
+.ccard{border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:6px 0}
+.ccard.res{opacity:.7}
+.ccard.flash{outline:2px solid var(--accent)}
+.ccard .chead{display:flex;gap:6px;align-items:baseline;cursor:pointer}
+.ccard .reply{border-left:2px solid var(--line);padding-left:8px;margin:6px 0 0 4px}
+.ccard .reply.claude{border-left-color:var(--accent)}
+.ccard textarea{width:100%;min-height:70px;font:inherit}
+.chip.k-bug{color:var(--danger);border-color:var(--danger)} .chip.p-high{color:var(--danger)} .chip.wait-you{color:var(--warn);border-color:var(--warn)} .chip.wait-claude{color:var(--accent)}
+#btnComments .cnt{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:17px;text-align:center}
+#btnComments.you .cnt{background:var(--warn)}
+#btnComments[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+#cv .cmark{cursor:pointer}
+#cv .cmark path{fill:var(--accent);stroke:none}
+#cv .cmark.you path{fill:var(--warn)}
+#cv .cmark.flash path{fill:var(--danger)}
+#cv .cmark text{fill:#fff;font-size:.85px;font-weight:700}
+@media (max-width:900px){ main{grid-template-columns:54px 1fr} main.cm-open{grid-template-columns:54px 1fr min(340px,60vw)} #side{display:none} body.side #side{display:flex;position:fixed;right:0;top:0;bottom:0;width:min(330px,90vw);z-index:15} }
 </style>
 </head>
 <body>
@@ -124,13 +161,15 @@ footer .ok{color:var(--wire)} footer .bad{color:var(--danger)}
     <button id="btnRedo" title="Redo (Ctrl+Y)">Redo</button>
     <button id="btnAna" title="Analyses">Analysis</button>
     <button id="btnModels" title="User models">Models</button>
+    <button id="btnActivity" title="Changes by Claude: review and undo">Activity</button>
+    <button id="btnComments" title="Comments" aria-pressed="false">Comments</button>
     <button id="btnExport" title="Export the netlist, a BOM or the sheet">Export</button>
     <button id="btnSide" title="Show the side panel" hidden>Panel</button>
     <button id="btnSave" class="primary" title="Save (Ctrl+S)">Save</button>
   </header>
   <div id="banner" class="bar" role="alert" hidden></div>
   <div id="conflict" class="bar" hidden><span id="conflictText"></span><span class="sp" style="flex:1"></span>
-    <button id="btnTheirs">Load theirs</button><button id="btnMine">Keep mine</button></div>
+    <button id="btnCompare">Compare</button><button id="btnTheirs">Load theirs</button><button id="btnMine">Keep mine</button></div>
   <main>
     <nav id="palette" aria-label="Tools"></nav>
     <section id="stage">
@@ -144,9 +183,18 @@ footer .ok{color:var(--wire)} footer .bad{color:var(--danger)}
       </svg>
       <div id="empty" hidden></div>
     </section>
+    <aside id="cpanel" hidden aria-label="Comments">
+        <div class="chdr"><b>Comments</b><span style="flex:1"></span><button id="btnCmClose" title="Close the comments">×</button></div>
+        <div class="cfilter"><button data-f="open">Open</button><button data-f="resolved">Resolved</button><button data-f="all">All</button></div>
+        <div class="btns" style="margin:4px 0 6px">
+          <select id="cKind" aria-label="Filter by kind"><option value="all">All kinds</option><option value="note">Notes</option><option value="question">Questions</option><option value="bug">Bugs</option><option value="todo">To-dos</option><option value="idea">Ideas</option><option value="you">Waiting for you</option></select>
+          <select id="cSort" aria-label="Sort"><option value="pos">By sheet</option><option value="new">Newest first</option><option value="prio">By priority</option></select>
+        </div>
+        <div id="clist"></div>
+      </aside>
     <aside id="side">
       <section id="inspSec"><h3>Inspector</h3><div id="insp"></div></section>
-      <section id="sheetSec"><h3>Sheets<span class="sp"></span><button id="btnNewSheet" title="New sheet">New</button></h3><ul id="sheetList"></ul></section>
+      <section id="sheetSec"><h3>Sheets<span class="sp"></span><button id="btnRestoreSheet" title="Restore a deleted sheet from the history">Restore</button><button id="btnNewSheet" title="New sheet">New</button></h3><ul id="sheetList"></ul></section>
       <section id="netSec"><h3>Netlist<span class="sp"></span><span id="netState" class="hint"></span><button id="btnCopyNet" title="Copy the netlist">Copy</button></h3>
         <pre id="netText" tabindex="0" aria-label="Netlist of the edited circuit"></pre><ul id="problems"></ul></section>
     </aside>
@@ -768,7 +816,7 @@ const MSCore = (() => {
   }
 
   return { ALGO, TYPES, BUILTIN, parseValue, formatValue, normValue, parseSpec, validateModel, xform, blockShape, partPins,
-    natCmp, canonJSON, makeNetlist, sourcesOf, sameSources, netAt, safety, bom, nextRef, validSheetName, validRef, validNet, isGroundName, onSeg };
+    natCmp, canonJSON, makeNetlist, sourcesOf, sameSources, netAt, safety, bom, nextRef, validSheetName, validRef, validNet, isGroundName, onSeg, sheetNets };
 })();
 if (typeof module !== 'undefined') module.exports = MSCore;
 </script>
@@ -804,6 +852,8 @@ const S = {
   base: { project: null, sheets: {}, models: {} },    // records as saved
   work: { project: null, sheets: {}, models: {} },    // working copies
   conflicts: new Map(), netRec: null, loaded: { project: false, sheets: false, models: false }, started: false,
+  changesets: [], activityOpen: null, hl: null, seenCsMem: '',
+  comments: [], cm: { filter: 'open', kind: 'all', sort: 'pos', replying: null, editing: null, flash: null, loaded: false, maxN: 0 },
   cur: null, path: [], tool: 'select', ghost: { rot: 0, mirror: false, sheet: null }, sel: new Set(), lit: null,
   view: { x: 80, y: 60, z: 2.2 }, undo: {}, redo: {}, wire: null, drag: null, busy: 0, pointer: null,
 };
@@ -844,12 +894,16 @@ async function withRetry(fn){
 async function busy(fn){ S.busy++; renderStatus(); try { return await fn(); } finally { S.busy--; renderStatus(); } }
 
 /* ---------- modal ---------- */
-function modal(title, build){
-  const md = $('#md'), b = $('#mdB');
+let modalGen = 0;
+function modal(title, build, wide){
+  const md = $('#md'), b = $('#mdB'), gen = ++modalGen;
+  S.activityOpen = null;                         // a closed Activity list must not draw again
   $('#mdT').textContent = title; b.textContent = '';
+  $('#md .box').classList.toggle('wide', !!wide);
   md.hidden = false;
-  const close = () => { md.hidden = true; b.textContent = ''; };
-  build(b, close);
+  const close = () => { if (gen !== modalGen) return; md.hidden = true; b.textContent = ''; };
+  const alive = () => gen === modalGen && !md.hidden;   // false when another dialog replaced this one
+  build(b, close, alive);
   const f = b.querySelector('input,textarea,select,button.primary'); if (f) setTimeout(() => f.focus(), 0);
   return close;
 }
@@ -912,9 +966,10 @@ const TOOLS = [
   ['select', 'Select', 'Esc'], ['wire', 'Wire', 'W'], null,
   ['R', 'R', 'R'], ['C', 'C', 'C'], ['L', 'L', 'L'], ['D', 'Diode', 'D'], ['LED', 'LED', ''], ['NPN', 'NPN', 'Q'], ['PNP', 'PNP', ''],
   ['NMOS', 'NMOS', 'M'], ['PMOS', 'PMOS', ''], ['OPAMP', 'Op-amp', 'U'], ['V', 'V source', 'V'], ['I', 'I source', 'I'], null,
-  ['label', 'Label', 'N'], ['ground', 'Ground', 'G'], ['port', 'Port', 'P'], ['block', 'Block', 'B'],
+  ['label', 'Label', 'N'], ['ground', 'Ground', 'G'], ['port', 'Port', 'P'], ['block', 'Block', 'B'], null,
+  ['comment', 'Comment', 'K'],
 ];
-const KEYS = { Escape: 'select', w: 'wire', r: 'R', c: 'C', l: 'L', d: 'D', q: 'NPN', m: 'NMOS', u: 'OPAMP', v: 'V', i: 'I', n: 'label', g: 'ground', p: 'port', b: 'block' };
+const KEYS = { Escape: 'select', w: 'wire', r: 'R', c: 'C', l: 'L', d: 'D', q: 'NPN', m: 'NMOS', u: 'OPAMP', v: 'V', i: 'I', n: 'label', g: 'ground', p: 'port', b: 'block', k: 'comment' };
 function buildPalette(){
   const pal = $('#palette');
   for (const t of TOOLS) {
@@ -931,12 +986,14 @@ function buildPalette(){
     else if (id === 'label') { el('path', { d: 'M-3.5 1.5H3.5' }, g); el('text', { x: -2.6, y: .6, style: 'font-size:2.2px;stroke:none;fill:currentColor' }, g, 'NET'); }
     else if (id === 'port') el('path', { d: 'M-3 -1H1.5L3 0L1.5 1H-3Z' }, g);
     else if (id === 'block') el('path', { d: 'M-2.5 -2.5H2.5V2.5H-2.5ZM-3.5 -1H-2.5M-3.5 1H-2.5M2.5 0H3.5' }, g);
+    else if (id === 'comment') el('path', { d: 'M-3 -2.2H3V1.2H-.6L-2 2.4V1.2H-3Z' }, g);
     el('span', null, b, name);
     b.onclick = () => { b.blur(); setTool(id); };
   }
 }
 function setTool(id){
   if (id !== 'select' && !editable()) { toast('Editing is off: ' + modeText()); return; }
+  if (id === 'comment' && !commentsAvailable()) return;
   if (id === 'block') {
     pickSheet(sid => { S.tool = 'block'; S.ghost = { rot: 0, mirror: false, sheet: sid }; finishTool(); });
     return;
@@ -980,7 +1037,7 @@ function undoRedo(redo){
 function changed(){ render(); scheduleLive(); if (S.mode === 'local') persistLocal(false); }
 
 /* ---------- rendering ---------- */
-function render(){ renderTop(); renderItems(); renderOver(); renderGhost(); renderSide(); renderBanner(); renderConflict(); renderStatus(); }
+function render(){ renderTop(); renderItems(); renderOver(); renderGhost(); renderSide(); renderBanner(); renderConflict(); renderStatus(); scheduleComments(); }
 function renderTop(){
   const t = $('#title');
   if (document.activeElement !== t) t.value = S.work.project ? (S.work.project.title || '') : '';
@@ -1101,6 +1158,8 @@ function renderItems(){
   (s.labels || []).forEach((o, i) => o && drawLabel(o, i, L));
   (s.ports || []).forEach((o, i) => o && drawPort(o, i, L));
   for (const [x, y] of junctions(s)) el('circle', { class: 'junc', cx: x, cy: y, r: .32 }, L);
+  drawHighlight(L, s);
+  drawCommentMarkers(L, s);
   renderLit();
 }
 function renderLit(){
@@ -1178,7 +1237,7 @@ function renderInspector(){
       const ports = s.ports || [];
       el('div', { class: 'hint' }, box, ports.length ? 'Port order (subcircuit nodes): ' + ports.map(p => p && p.name).join(', ') : 'This sheet has no ports. Add ports (P) to connect it to its block.');
     }
-    el('div', { class: 'hint', style: 'margin-top:6px' }, box, 'Click a part to edit it. W draws wires. Space turns, X mirrors, Delete deletes. Double-click a block to open its sheet.');
+    el('div', { class: 'hint', style: 'margin-top:6px' }, box, 'Click a part to edit it. W draws wires. Space turns, X mirrors, Delete deletes. Double-click a block to open its sheet. Scroll with two fingers to move the view, pinch to zoom.');
     return;
   }
   if (items.length > 1) {
@@ -1243,6 +1302,7 @@ function renderInspector(){
   const r = el('div', { class: 'btns' }, box);
   if (t !== 'w') el('button', { disabled: !editable() }, r, 'Turn').onclick = () => rotateSel();
   if (t === 'p' && o.type !== 'SHEET') el('button', { disabled: !editable() }, r, 'Mirror').onclick = () => mirrorSel();
+  if (S.mode === 'db' && S.canWrite && t !== 'g') el('button', { 'data-a': 'comment' }, r, 'Comment').onclick = () => openComposer(anchorAt(t + ':' + i, t === 'w' ? o.a : [o.x, o.y]));
   el('button', { class: 'danger', disabled: !editable() }, r, 'Delete').onclick = () => deleteSel();
 }
 function renderSheets(){
@@ -1256,11 +1316,14 @@ function renderSheets(){
     if (isDirty('sheets/' + sid)) el('span', { class: 'dot', title: 'Unsaved changes' }, li);
     if (sid === top) el('span', { class: 'tag' }, li, 'top');
     else if (editable()) { const b = el('button', { title: 'Use as the top sheet', style: 'padding:0 6px;font-size:11px' }, li, 'Set top'); b.onclick = e => { e.stopPropagation(); setTop(sid); }; }
+    if (S.mode === 'db') { const b = el('button', { title: 'Revisions of this sheet', 'data-a': 'hist', style: 'padding:0 6px;font-size:11px' }, li, 'History'); b.onclick = e => { e.stopPropagation(); historyDialog(sid); }; }
     if (editable() && sid !== top) { const b = el('button', { title: 'Delete the sheet', class: 'danger', style: 'padding:0 6px;font-size:11px' }, li, '×'); b.onclick = e => { e.stopPropagation(); deleteSheet(sid); }; }
     li.onclick = () => { S.path = [{ sid }]; openSheet(sid, true); };
   }
   for (const k of dirtyKeys()) if (k.startsWith('sheets/') && !S.work.sheets[k.slice(7)]) el('li', { class: 'hint' }, ul, 'Deleted, not saved: ' + ((S.base.sheets[k.slice(7)] || {}).name || k.slice(7)));
   $('#btnNewSheet').disabled = !editable() || !S.work.project;
+  $('#btnRestoreSheet').hidden = S.mode !== 'db';
+  $('#btnRestoreSheet').disabled = !editable();
 }
 function renderBanner(){
   const hits = C.safety(S.work);
@@ -1349,75 +1412,319 @@ function deleteSel(){
   });
   S.sel.clear(); render();
 }
-function rotateSel(){
-  const items = selItems().filter(x => x.t !== 'w'); if (!items.length) return;
-  mutate(s => { for (const it of items) { const o = s[it.list][it.i]; if (it.t !== 'l') o.rot = (((o.rot | 0) + 1) & 3); } });
-}
-function mirrorSel(){
-  const items = selItems().filter(x => x.t === 'p' && x.o.type !== 'SHEET'); if (!items.length) return;
-  mutate(s => { for (const it of items) { const o = s.parts[it.i]; o.mirror = !(o.mirror === true); } });
-}
 function itemPoints(s, t, o){
   if (t === 'p') return C.partPins(o, S.work.sheets).map(q => [q.x, q.y]);
   if (t === 'w') return [o.a, o.b];
   return [[o.x, o.y]];
 }
-function startMove(p){
-  const s = sheet(), items = selItems();
-  const moving = new Set();                  // points that move: pins of moving parts and label/port/ground points
-  for (const it of items) if (it.t !== 'w') for (const q of itemPoints(s, it.t, it.o)) moving.add(q + '');
-  // labels, grounds and ports that sit on a moving pin move with it, so they stay connected
+const ptKey = q => q[0] + ',' + q[1];
+const sameXY = (a, b) => a[0] === b[0] && a[1] === b[1];
+const isOrtho = w => w.a[0] === w.b[0] || w.a[1] === w.b[1];
+// Move, turn or mirror the selected items and keep every connection (rubber band).
+// s0: the sheet before. sel: selected keys ('p:3', 'w:1', ...). change(t, o): changes one selected item (not wires).
+// delta: [dx, dy] for selected wires when the selection is dragged, or null (turn, mirror).
+// Returns the new sheet. Existing wires keep their index, so a wire selection stays correct; new wires come last.
+function transformConnected(s0, sel, change, delta){
+  const s = JSON.parse(JSON.stringify(s0));
+  const lists = { p: 'parts', l: 'labels', g: 'grounds', o: 'ports' };
+  const moveMap = new Map(), pinDir = new Map(), movedParts = new Set();
+  for (const k of sel) {
+    const [t, si] = k.split(':'), i = +si;
+    if (!lists[t]) continue;
+    const o0 = (s0[lists[t]] || [])[i], o = (s[lists[t]] || [])[i];
+    if (!o0 || !o || (t === 'p' && !C.TYPES[o.type])) continue;
+    const before = itemPoints(s0, t, o0);
+    change(t, o);
+    const after = itemPoints(s, t, o);
+    before.forEach((q, j) => {
+      const n = after[j]; if (!n) return;
+      if (!moveMap.has(ptKey(q))) moveMap.set(ptKey(q), n);
+      // direction of the pin lead at the new place: the wire segment at the pin keeps this direction
+      if (t === 'p') pinDir.set(ptKey(q), Math.abs(n[0] - o.x) >= Math.abs(n[1] - o.y) ? 'h' : 'v');
+    });
+    if (t === 'p') movedParts.add(i);
+  }
+  // labels, grounds and ports on a moved pin go with it
   for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s[list] || []).forEach((o, i) => {
-    if (o && !S.sel.has(t + ':' + i) && moving.has(o.x + ',' + o.y)) items.push({ t, i, list, o });
+    if (o && !sel.has(t + ':' + i) && moveMap.has(o.x + ',' + o.y)) { const n = moveMap.get(o.x + ',' + o.y); o.x = n[0]; o.y = n[1]; }
   });
-  // a pin that touches a pin of a part that does not move gets a new wire, which stretches
-  const still = new Set();
-  (s.parts || []).forEach((q, i) => { if (q && C.TYPES[q.type] && !S.sel.has('p:' + i)) for (const r of C.partPins(q, S.work.sheets)) still.add(r.x + ',' + r.y); });
-  const orig = JSON.parse(JSON.stringify(s));
-  for (const k of moving) if (still.has(k)) { const pt = k.split(',').map(Number); (orig.wires = orig.wires || []).push({ a: pt, b: pt.slice() }); }
-  const stretch = [];                       // [wire index, end] of wires not selected whose ends sit on moving points
-  (orig.wires || []).forEach((w, i) => { if (!w || S.sel.has('w:' + i)) return; if (moving.has(w.a + '')) stretch.push([i, 'a']); if (moving.has(w.b + '')) stretch.push([i, 'b']); });
-  // a new wire from a pin to a fixed pin: only its end at the moving pin stretches
-  const nOld = (s.wires || []).length;
-  for (let j = stretch.length - 1; j >= 0; j--) if (stretch[j][0] >= nOld && stretch[j][1] === 'a') stretch.splice(j, 1);
-  S.drag = { kind: 'move', start: p, last: p, orig: JSON.stringify(orig), base: JSON.stringify(s), items, stretch, moved: false };
+  const wires0 = Array.isArray(s0.wires) ? s0.wires : [];
+  const okW = w => w && Array.isArray(w.a) && Array.isArray(w.b);
+  const unsel0 = wires0.filter((w, i) => okW(w) && !sel.has('w:' + i));
+  // points that do not move: pins of other parts, ends and inner points of wires that are not selected
+  const fixedPins = new Set();
+  (s0.parts || []).forEach((q, i) => { if (!movedParts.has(i) && q && C.TYPES[q.type]) for (const r of C.partPins(q, S.work.sheets)) fixedPins.add(r.x + ',' + r.y); });
+  const onUnsel = q => unsel0.some(w => C.onSeg(q[0], q[1], w.a, w.b));
+  const fixedAt = q => fixedPins.has(ptKey(q)) || onUnsel(q);
+  const wires = s.wires = Array.isArray(s.wires) ? s.wires : [];
+  // [index, moved end, direction, side]: side 'fixed' keeps the run at the fixed end in its direction, so labels
+  // and T connections on it stay; side 'moved' gives the segment at the moved pin the direction of the pin lead
+  const fix = [];
+  wires0.forEach((w0, i) => {
+    if (!okW(w0)) return;
+    const w = wires[i], selW = sel.has('w:' + i);
+    for (const e of ['a', 'b']) {
+      const q0 = w0[e], k = ptKey(q0);
+      if (moveMap.has(k)) w[e] = moveMap.get(k).slice();
+      else if (selW && delta && !fixedAt(q0)) w[e] = [q0[0] + delta[0], q0[1] + delta[1]];
+    }
+    const ma = !sameXY(w.a, w0.a), mb = !sameXY(w.b, w0.b);
+    if ((ma !== mb) && isOrtho(w0) && !isOrtho(w)) fix.push([i, ma ? 'a' : 'b', w0.a[1] === w0.b[1] ? 'h' : 'v', 'fixed']);
+  });
+  // a moved pin in the middle of a wire, or on a pin of a part that stays: a new wire keeps the connection
+  for (const [k, n] of moveMap) {
+    if (!pinDir.has(k)) continue;
+    const q = k.split(',').map(Number);
+    if (sameXY(q, n)) continue;
+    const mid = unsel0.some(w => C.onSeg(q[0], q[1], w.a, w.b) && !sameXY(q, w.a) && !sameXY(q, w.b));
+    if (!mid && !fixedPins.has(k)) continue;
+    wires.push({ a: q, b: n.slice() });
+    if (q[0] !== n[0] && q[1] !== n[1]) fix.push([wires.length - 1, 'b', pinDir.get(k), 'moved']);
+  }
+  // keep the wires horizontal and vertical: add a corner
+  for (const [i, e, dir, side] of fix) {
+    const w = wires[i], M = w[e], F = e === 'a' ? w.b : w.a;
+    const runAtFixedIsH = side === 'fixed' ? dir === 'h' : dir !== 'h';
+    const c = runAtFixedIsH ? [M[0], F[1]] : [F[0], M[1]];
+    wires[i] = { a: F.slice(), b: c };
+    wires.push({ a: c.slice(), b: M.slice() });
+  }
+  return s;
+}
+/* Connection check for move, turn and mirror.
+   A terminal is a part pin, a label, a ground or a port. Two sheets have the same connections if the
+   terminals are in the same groups (nets). The page uses this to make sure that an edit keeps the circuit. */
+function terminalNets(s){
+  const isTop = !!(S.work.project && S.work.project.top === S.cur);
+  const r = C.sheetNets(s, S.work.sheets, isTop, () => {}, () => {}, '');
+  const m = new Map();
+  (s.parts || []).forEach((p, i) => { for (const q of r.pinInfo[i] || []) m.set('p' + i + '.' + q.name, r.find(q.key)); });
+  for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s[list] || []).forEach((o, i) => {
+    if (o && Number.isInteger(o.x) && Number.isInteger(o.y)) m.set(t + i, r.find(o.x + ',' + o.y));
+  });
+  // each terminal -> the first terminal of its net, so two maps can be compared
+  const first = new Map(), out = new Map();
+  for (const [k, root] of m) { if (root === undefined) continue; if (!first.has(root)) first.set(root, k); out.set(k, first.get(root)); }
+  return out;
+}
+function sameNets(a, b){
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) if (b.get(k) !== v) return false;
+  return true;
+}
+const newDiagonal = (s0, s) => (s.wires || []).some(w => w && Array.isArray(w.a) && !isOrtho(w) && !(s0.wires || []).some(v => v && Array.isArray(v.a) && sameXY(v.a, w.a) && sameXY(v.b, w.b)));
+// Find a wire path from n to q on the grid (Dijkstra, a bend costs more than a step). The path does not
+// touch other connection points, does not run on other wires, and has no corner on a wire. It can cross a
+// wire at a right angle. Returns a list of corner points from n to q, or null.
+function routeWire(s, n, q){
+  const pk = (x, y) => x + ',' + y;
+  const blocked = new Set(), onWire = new Set(), edges = new Set();
+  for (const p of s.parts || []) if (p && C.TYPES[p.type]) for (const r of C.partPins(p, S.work.sheets)) blocked.add(pk(r.x, r.y));
+  for (const list of ['labels', 'grounds', 'ports']) for (const o of s[list] || []) if (o) blocked.add(pk(o.x, o.y));
+  for (const w of s.wires || []) {
+    if (!w || !Array.isArray(w.a) || !Array.isArray(w.b)) continue;
+    blocked.add(pk(w.a[0], w.a[1])); blocked.add(pk(w.b[0], w.b[1]));
+    const dx = Math.sign(w.b[0] - w.a[0]), dy = Math.sign(w.b[1] - w.a[1]);
+    if (dx && dy) { for (let x = Math.min(w.a[0], w.b[0]); x <= Math.max(w.a[0], w.b[0]); x++) for (let y = Math.min(w.a[1], w.b[1]); y <= Math.max(w.a[1], w.b[1]); y++) if (C.onSeg(x, y, w.a, w.b)) blocked.add(pk(x, y)); continue; }
+    let [x, y] = w.a;
+    while (true) { onWire.add(pk(x, y)); if (x === w.b[0] && y === w.b[1]) break; edges.add(pk(x, y) + '>' + pk(x + dx, y + dy)); edges.add(pk(x + dx, y + dy) + '>' + pk(x, y)); x += dx; y += dy; }
+  }
+  const x0 = Math.min(n[0], q[0]) - ROUTE_MARGIN, x1 = Math.max(n[0], q[0]) + ROUTE_MARGIN, y0 = Math.min(n[1], q[1]) - ROUTE_MARGIN, y1 = Math.max(n[1], q[1]) + ROUTE_MARGIN;
+  const D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const dist = new Map(), prev = new Map(), heap = [];
+  const push = (c, st) => { heap.push([c, st]); let i = heap.length - 1; while (i) { const j = (i - 1) >> 1; if (heap[j][0] <= heap[i][0]) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
+  const goal = pk(q[0], q[1]);
+  for (let d = 0; d < 4; d++) { const st = pk(n[0], n[1]) + '|' + d; dist.set(st, 0); push(0, st); }
+  while (heap.length) {
+    const [c, st] = pop();
+    if (c > dist.get(st)) continue;
+    const [p, ds] = st.split('|'), d = +ds, [x, y] = p.split(',').map(Number);
+    if (p === goal) {
+      const path = [[x, y]]; let cur = st;
+      while (prev.has(cur)) { const pr = prev.get(cur); const [pp, pd] = pr.split('|'); const pt = pp.split(',').map(Number); if (+pd !== +cur.split('|')[1] || !prev.has(pr)) path.push(pt); cur = pr; }
+      path.reverse();
+      if (!sameXY(path[0], n)) path.unshift(n.slice());
+      return path;
+    }
+    for (let nd = 0; nd < 4; nd++) {
+      const nx = x + D[nd][0], ny = y + D[nd][1];
+      if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
+      const np = pk(nx, ny);
+      if (edges.has(p + '>' + np)) continue;                          // on another wire
+      if (np !== goal && blocked.has(np)) continue;                     // another connection point
+      const start = p === pk(n[0], n[1]);
+      if (nd !== d && !start && onWire.has(p)) continue;               // a corner on a wire connects
+      if (nd !== d && !start && blocked.has(p)) continue;
+      const nc = c + 1 + (nd !== d && !start ? ROUTE_BEND_COST : 0), ns = np + '|' + nd;
+      if (!dist.has(ns) || nc < dist.get(ns)) { dist.set(ns, nc); prev.set(ns, st); push(nc, ns); }
+    }
+  }
+  return null;
+}
+// The second way: move the selection without stretching, then add short wires (bridges) from each moved
+// point back to the place where it had a connection. flip selects the corner side of each bridge.
+function moveWithBridges(s0, sel, change, delta, flip){
+  const s = JSON.parse(JSON.stringify(s0));
+  const lists = { p: 'parts', l: 'labels', g: 'grounds', o: 'ports' };
+  const moves = [], pinMove = new Map(), movedItems = new Set();
+  const keys = [...sel].sort((a, b) => (a[0] === 'p' ? 0 : 1) - (b[0] === 'p' ? 0 : 1));   // parts first
+  for (const k of keys) {
+    const [t, si] = k.split(':'), i = +si;
+    if (!lists[t]) continue;
+    const o0 = (s0[lists[t]] || [])[i], o = (s[lists[t]] || [])[i];
+    if (!o0 || !o || (t === 'p' && !C.TYPES[o.type])) continue;
+    const before = itemPoints(s0, t, o0);
+    change(t, o);
+    if (t !== 'p' && pinMove.has(ptKey(before[0]))) { const n = pinMove.get(ptKey(before[0])); o.x = n[0]; o.y = n[1]; }
+    const after = itemPoints(s, t, o);
+    before.forEach((q, j) => { const n = after[j]; if (!n) return; moves.push([q, n]); if (t === 'p' && !pinMove.has(ptKey(q))) pinMove.set(ptKey(q), n); });
+    movedItems.add(k);
+  }
+  const wires0 = Array.isArray(s0.wires) ? s0.wires : [];
+  const okW = w => w && Array.isArray(w.a) && Array.isArray(w.b);
+  const selWire = i => sel.has('w:' + i) && !!delta;
+  // a label, ground or port alone on a moved pin goes with it
+  const touchesWire = q => wires0.some((w, i) => okW(w) && !selWire(i) && C.onSeg(q[0], q[1], w.a, w.b));
+  const fixedPinAt = new Set();
+  (s0.parts || []).forEach((q, i) => { if (!movedItems.has('p:' + i) && q && C.TYPES[q.type]) for (const r of C.partPins(q, S.work.sheets)) fixedPinAt.add(r.x + ',' + r.y); });
+  for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s[list] || []).forEach((o, i) => {
+    const k = o && o.x + ',' + o.y;
+    if (o && !sel.has(t + ':' + i) && pinMove.has(k) && !touchesWire([o.x, o.y]) && !fixedPinAt.has(k)) {
+      const n = pinMove.get(k); moves.push([[o.x, o.y], n]); o.x = n[0]; o.y = n[1]; movedItems.add(t + ':' + i);
+    }
+  });
+  // selected wires move with the drag
+  const bridges = [];
+  const fixedItemAt = new Set();
+  for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s0[list] || []).forEach((o, i) => { if (o && !movedItems.has(t + ':' + i)) fixedItemAt.add(o.x + ',' + o.y); });
+  // In route mode, a short wire that only connects a moved point (a stub) is removed, and a new path goes
+  // from its other end to the new point. Thus a pin can move to the old place of another pin.
+  const ripped = new Set();
+  if (flip === 'route') {
+    const movedAt = new Map();
+    for (const [q, n] of moves) if (!movedAt.has(ptKey(q))) movedAt.set(ptKey(q), n);
+    const allPts = [];
+    (s0.parts || []).forEach(q => { if (q && C.TYPES[q.type]) for (const r of C.partPins(q, S.work.sheets)) allPts.push([r.x, r.y]); });
+    for (const list of ['labels', 'grounds', 'ports']) for (const o of s0[list] || []) if (o) allPts.push([o.x, o.y]);
+    wires0.forEach(w => { if (okW(w)) allPts.push(w.a, w.b); });
+    const wiresAt = q => wires0.filter((w, i) => okW(w) && !selWire(i) && C.onSeg(q[0], q[1], w.a, w.b)).length;
+    wires0.forEach((w, i) => {
+      if (!okW(w) || selWire(i)) return;
+      for (const [e, f] of [['a', 'b'], ['b', 'a']]) {
+        const k = ptKey(w[e]);
+        if (ripped.has(i) || !movedAt.has(k) || fixedPinAt.has(k) || fixedItemAt.has(k) || wiresAt(w[e]) !== 1) continue;
+        if (allPts.some(q => C.onSeg(q[0], q[1], w.a, w.b) && !sameXY(q, w.a) && !sameXY(q, w.b))) continue;
+        ripped.add(i);
+        const other = w[f], to = movedAt.has(ptKey(other)) ? movedAt.get(ptKey(other)) : other;
+        bridges.push([movedAt.get(k), to]);
+      }
+    });
+  }
+  const touchesKept = q => wires0.some((w, i) => okW(w) && !selWire(i) && !ripped.has(i) && C.onSeg(q[0], q[1], w.a, w.b));
+  const fixedContact = q => touchesKept(q) || fixedPinAt.has(ptKey(q)) || fixedItemAt.has(ptKey(q));
+  wires0.forEach((w0, i) => {
+    if (!okW(w0) || !selWire(i)) return;
+    const w = s.wires[i];
+    w.a = [w0.a[0] + delta[0], w0.a[1] + delta[1]]; w.b = [w0.b[0] + delta[0], w0.b[1] + delta[1]];
+    moves.push([w0.a, w.a], [w0.b, w.b]);
+    // fixed points on the inner part of the wire keep their connection
+    const inner = new Set();
+    for (const k of [...fixedPinAt, ...fixedItemAt]) { const q = k.split(',').map(Number); if (C.onSeg(q[0], q[1], w0.a, w0.b) && !sameXY(q, w0.a) && !sameXY(q, w0.b)) inner.add(k); }
+    wires0.forEach((v, j) => { if (j !== i && okW(v) && !selWire(j)) for (const q of [v.a, v.b]) if (C.onSeg(q[0], q[1], w0.a, w0.b) && !sameXY(q, w0.a) && !sameXY(q, w0.b)) inner.add(ptKey(q)); });
+    for (const k of inner) { const q = k.split(',').map(Number); bridges.push([[q[0] + delta[0], q[1] + delta[1]], q]); }
+  });
+  // moved points: back to the old place if something stays there; and to each other if they were together
+  const byOld = new Map();
+  for (const [q, n] of moves) { const k = ptKey(q); if (!byOld.has(k)) byOld.set(k, { q, ns: [] }); const e = byOld.get(k); if (!e.ns.some(x => sameXY(x, n))) e.ns.push(n); }
+  for (const { q, ns } of byOld.values()) {
+    for (let j = 1; j < ns.length; j++) bridges.push([ns[j], ns[0]]);
+    if (!sameXY(ns[0], q) && fixedContact(q)) bridges.push([ns[0], q]);
+  }
+  const wires = s.wires = (Array.isArray(s.wires) ? s.wires : []).filter((w, i) => !ripped.has(i));
+  bridges.forEach(([n, q], j) => {
+    if (sameXY(n, q)) return;
+    // flip 'route': find a free path; a number: an L shape, bit j selects the corner side of bridge j
+    const path = flip === 'route' ? routeWire(s, n, q) : null;
+    const pts = path || (((flip === 'route' ? 0 : flip) >> j) & 1 ? [n, [q[0], n[1]], q] : [n, [n[0], q[1]], q]);
+    for (let k = 1; k < pts.length; k++) wires.push({ a: pts[k - 1].slice(), b: pts[k].slice() });
+  });
+  return { s: dropZeroWires(s), n: bridges.length };
+}
+// Use the rubber band if it keeps the connections. Else use bridges, with each corner side until the
+// connections are the same. ok is false if no way keeps them.
+function transformKeep(s0, sel, change, delta, nets0){
+  const want = nets0 || terminalNets(s0);
+  const a = transformConnected(s0, sel, change, delta);
+  if (!newDiagonal(s0, a) && sameNets(want, terminalNets(dropZeroWires(JSON.parse(JSON.stringify(a)))))) return { s: a, ok: true };
+  const routed = moveWithBridges(s0, sel, change, delta, 'route');
+  if (sameNets(want, terminalNets(routed.s))) return { s: routed.s, ok: true };
+  const first = moveWithBridges(s0, sel, change, delta, 0);
+  if (sameNets(want, terminalNets(first.s))) return { s: first.s, ok: true };
+  const tries = first.n <= MAX_BRIDGE_SEARCH ? 1 << first.n : 2;
+  for (let f = 1; f < tries; f++) {
+    const b = moveWithBridges(s0, sel, change, delta, first.n <= MAX_BRIDGE_SEARCH ? f : -1);
+    if (sameNets(want, terminalNets(b.s))) return { s: b.s, ok: true };
+  }
+  return { s: a, ok: false };
+}
+// Remove a wire that is the same as another wire or lies on it. The connections do not change,
+// because the ends of a removed wire are on the wire that stays.
+function dropCoveredWires(s){
+  const w = (s.wires || []).filter(x => x && Array.isArray(x.a) && Array.isArray(x.b));
+  const keep = w.map(() => true);
+  for (let i = 0; i < w.length; i++) for (let j = 0; j < w.length; j++) {
+    if (i === j || !keep[j] || !keep[i]) continue;
+    const covered = C.onSeg(w[i].a[0], w[i].a[1], w[j].a, w[j].b) && C.onSeg(w[i].b[0], w[i].b[1], w[j].a, w[j].b);
+    const same = sameXY(w[i].a, w[j].a) && sameXY(w[i].b, w[j].b) || sameXY(w[i].a, w[j].b) && sameXY(w[i].b, w[j].a);
+    if (covered && (!same || i > j)) keep[i] = false;
+  }
+  s.wires = w.filter((_, i) => keep[i]);
+  return s;
+}
+// Remove wires of length zero after a move. Returns the sheet; the wire indices change.
+function dropZeroWires(s){ s.wires = (s.wires || []).filter(w => !(w && Array.isArray(w.a) && Array.isArray(w.b) && sameXY(w.a, w.b))); return s; }
+const MAX_BRIDGE_SEARCH = 6, ROUTE_MARGIN = 6, ROUTE_BEND_COST = 4;   // grid units; a bend costs as much as 4 steps
+const warnChanged = () => toast('Some connections changed, because the page found no wire path that keeps them. Press Ctrl+Z to undo.', 'err');
+function editConnected(keys, change){
+  if (!keys.length) return;
+  const sel = new Set(keys);
+  const s0 = JSON.parse(JSON.stringify(sheet()));
+  const r = transformKeep(s0, sel, change, null);
+  mutate(s => { const n = dropCoveredWires(dropZeroWires(r.s)); for (const k of Object.keys(s)) delete s[k]; Object.assign(s, n); });
+  if (!r.ok) warnChanged();
+  S.sel = new Set([...S.sel].filter(k => !k.startsWith('w:')));
+  render();
+}
+function rotateSel(){
+  const items = selItems().filter(x => x.t !== 'w' && x.t !== 'l');
+  editConnected(items.map(x => x.t + ':' + x.i), (t, o) => { o.rot = (((o.rot | 0) + 1) & 3); });
+}
+function mirrorSel(){
+  const items = selItems().filter(x => x.t === 'p' && x.o.type !== 'SHEET');
+  editConnected(items.map(x => 'p:' + x.i), (t, o) => { o.mirror = !(o.mirror === true); });
+}
+function startMove(p){
+  S.drag = { kind: 'move', start: p, base: JSON.stringify(sheet()), sel: new Set(S.sel), moved: false, ok: true, nets: null };
 }
 function doMove(p){
   const d = S.drag; const dx = p[0] - d.start[0], dy = p[1] - d.start[1];
   if (!dx && !dy && !d.moved) return;
   d.moved = true;
-  const s = JSON.parse(d.orig);
-  for (const it of d.items) {
-    const o = s[it.list][it.i];
-    if (it.t === 'w') { o.a = [o.a[0] + dx, o.a[1] + dy]; o.b = [o.b[0] + dx, o.b[1] + dy]; }
-    else { o.x += dx; o.y += dy; }
-  }
-  for (const [i, end] of d.stretch) { const w = s.wires[i]; w[end] = [w[end][0] + dx, w[end][1] + dy]; }
-  S.work.sheets[S.cur] = s;
+  if (!d.nets) d.nets = terminalNets(JSON.parse(d.base));
+  const r = transformKeep(JSON.parse(d.base), d.sel, (t, o) => { o.x += dx; o.y += dy; }, [dx, dy], d.nets);
+  S.work.sheets[S.cur] = r.s; d.ok = r.ok;
   renderItems();
 }
 function endMove(){
   const d = S.drag; S.drag = null;
   if (!d.moved) return;
-  const s = sheet();
-  // keep the wires horizontal and vertical: add a corner to each stretched wire that is now diagonal
-  const fix = new Set(d.stretch.map(([i]) => i));
-  const out = [];
-  (s.wires || []).forEach((w, i) => {
-    if (fix.has(i) && w.a[0] !== w.b[0] && w.a[1] !== w.b[1]) {
-      const movedEnd = d.stretch.find(([j, e]) => j === i)[1];
-      const fixed = movedEnd === 'a' ? w.b : w.a, moved = movedEnd === 'a' ? w.a : w.b;
-      const c = [moved[0], fixed[1]];
-      out.push({ a: fixed, b: c }, { a: c, b: moved });
-    } else if (!(w.a[0] === w.b[0] && w.a[1] === w.b[1])) out.push(w);
-  });
-  s.wires = out;
-  const now = JSON.stringify(s);
+  const now = JSON.stringify(dropCoveredWires(dropZeroWires(sheet())));
   S.work.sheets[S.cur] = JSON.parse(d.base);
-  mutate(sh => { Object.assign(sh, JSON.parse(now)); });
-  // indices of selected wires can change after the corner step; keep the selection of other items
+  mutate(sh => { for (const k of Object.keys(sh)) delete sh[k]; Object.assign(sh, JSON.parse(now)); });
   S.sel = new Set([...S.sel].filter(k => !k.startsWith('w:')));
   render();
+  if (!d.ok) warnChanged();
 }
 function hitKey(e){ const t = e.target.closest && e.target.closest('[data-k]'); return t ? t.getAttribute('data-k') : null; }
 function inBox(s, x0, y0, x1, y1){
@@ -1446,6 +1753,10 @@ cv.addEventListener('pointerdown', e => {
   const w = toWorld(e), p = snap(w);
   if (e.button === 1 || e.button === 2) { panning = { x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y }; return; }
   if (e.button !== 0 || !sheet()) return;
+  const mk = e.target.closest && e.target.closest('[data-cmk]');
+  // Other tools must reach the grid point under a marker.
+  if (mk && S.tool === 'select') { showComment(mk.getAttribute('data-cmk')); return; }
+  if (S.tool === 'comment') { openComposer(anchorAt(hitKey(e), p)); return; }
   const t = performance.now();
   const dbl = !!lastDown && t - lastDown.t < 450 && Math.abs(e.clientX - lastDown.x) < 5 && Math.abs(e.clientY - lastDown.y) < 5;
   lastDown = dbl ? null : { t, x: e.clientX, y: e.clientY };
@@ -1487,13 +1798,40 @@ cv.addEventListener('pointerup', e => {
   }
 });
 cv.addEventListener('pointerleave', () => { if (!S.drag && !panning) { S.pointer = null; renderGhost(); renderOver(); } });
-cv.addEventListener('wheel', e => {
-  e.preventDefault();
-  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-  const z0 = S.view.z, z = Math.min(8, Math.max(.3, z0 * Math.pow(1.0015, -e.deltaY)));
+// Trackpad and mouse: scroll pans, pinch (Ctrl + wheel in Chrome and Firefox, gesture events in Safari) zooms.
+const ZOOM_MIN = .3, ZOOM_MAX = 8;
+const PINCH_RATE = .01;            // zoom exponent per wheel delta unit; a trackpad pinch gives small deltas
+const WHEEL_DELTA_MAX = 50;        // a mouse wheel step is about 100: limit it, so one step zooms about 1.6 times
+const LINE_HEIGHT_PX = 16, KEY_ZOOM = 1.25;
+function zoomAt(mx, my, factor){
+  const z0 = S.view.z, z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z0 * factor));
   S.view.x = mx - (mx - S.view.x) * z / z0; S.view.y = my - (my - S.view.y) * z / z0; S.view.z = z;
   applyView();
+}
+let gestureZ = null;
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  if (e.ctrlKey || e.metaKey) {
+    if (gestureZ !== null) return;           // Safari reports the pinch as gesture events too
+    const d = Math.max(-WHEEL_DELTA_MAX, Math.min(WHEEL_DELTA_MAX, e.deltaY));
+    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-d * PINCH_RATE));
+    return;
+  }
+  const unit = e.deltaMode === 1 ? LINE_HEIGHT_PX : e.deltaMode === 2 ? r.height : 1;
+  let dx = e.deltaX * unit, dy = e.deltaY * unit;
+  if (e.shiftKey && !dx) { dx = dy; dy = 0; }
+  S.view.x -= dx; S.view.y -= dy;
+  applyView();
 }, { passive: false });
+cv.addEventListener('gesturestart', e => { e.preventDefault(); gestureZ = S.view.z; });
+cv.addEventListener('gesturechange', e => {
+  e.preventDefault();
+  if (gestureZ === null || !(e.scale > 0)) return;
+  const r = cv.getBoundingClientRect();
+  zoomAt(e.clientX - r.left, e.clientY - r.top, gestureZ * e.scale / S.view.z);
+});
+cv.addEventListener('gestureend', e => { e.preventDefault(); gestureZ = null; });
 document.addEventListener('keydown', e => {
   const tag = (e.target && e.target.tagName) || '';
   const typing = /INPUT|TEXTAREA|SELECT/.test(tag);
@@ -1512,9 +1850,10 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'x' || e.key === 'X') { if (S.tool !== 'select' && S.tool !== 'wire') { S.ghost.mirror = !S.ghost.mirror; renderGhost(); } else mirrorSel(); return; }
   if (e.key === '/' && S.wire) { S.wire.hFirst = !S.wire.hFirst; renderOver(); return; }
+  if (e.key === '+' || e.key === '=' || e.key === '-') { const r = cv.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, e.key === '-' ? 1 / KEY_ZOOM : KEY_ZOOM); return; }
   const step = 40;
   if (e.key.startsWith('Arrow')) { e.preventDefault(); if (e.key === 'ArrowLeft') S.view.x += step; if (e.key === 'ArrowRight') S.view.x -= step; if (e.key === 'ArrowUp') S.view.y += step; if (e.key === 'ArrowDown') S.view.y -= step; applyView(); return; }
-  if (e.key === 'Escape') { if (S.wire) { S.wire = null; renderOver(); return; } S.sel.clear(); S.lit = null; setTool('select'); render(); return; }
+  if (e.key === 'Escape') { if (S.wire) { S.wire = null; renderOver(); return; } S.hl = null; S.sel.clear(); S.lit = null; setTool('select'); render(); return; }
   const t = KEYS[e.key.toLowerCase()];
   if (t && !e.altKey) { e.preventDefault(); setTool(t); }
 });
@@ -1825,6 +2164,8 @@ function subscribe(){
     S.loaded[name] = true; afterRemote();
   }, lost);
   col('sheets'); col('models');
+  db.collection('changesets').onSnapshot(applyChangesets, () => {});
+  db.collection('comments').onSnapshot(applyComments, err => { S.cm.loaded = false; toast('Cannot read the comments (' + (err && err.code) + '). Reload the page.', 'err'); });
   db.doc('netlist/main').onSnapshot(s => { S.netRec = s.exists ? (s.data() || null) : null; renderStatus(); scheduleNetCheck(); }, () => {});
 }
 function persistLocal(saved){
@@ -1907,6 +2248,821 @@ async function start(){
   subscribe();
 }
 
+/* ---------- M2: changesets, Activity, review, undo, history ---------- */
+const RE_UNIT_PATH = /^(meta\/project|sheets\/s_[a-z0-9_]{1,32}|models\/m_[a-z0-9_]{1,32})$/;
+const CS_OPS = ['create', 'edit', 'delete'];
+const CS_STATES = ['applied', 'undone', 'proposed', 'accepted', 'rejected'];
+const MAX_CS_SHOWN = 100, MAX_CS_UNITS = 200, MAX_TEXT_CHARS_SHOWN = 4000, MAX_DIFF_CELLS = 4e6;
+const SEEN_CS_KEY = 'mini-spice:v1:seen-cs';
+const keyOf = path => path === 'meta/project' ? 'project' : path;
+function unitName(path){
+  if (path === 'meta/project') return 'project settings';
+  const id = path.split('/')[1];
+  if (path.startsWith('sheets/')) { const s = S.work.sheets[id] || S.base.sheets[id]; return 'sheet ' + (s && s.name || id); }
+  const m = S.work.models[id] || S.base.models[id]; return 'model ' + (m && m.name || id);
+}
+// Only correct entries are used. Other entries stay in the record, but the page ignores them.
+// Entries for the same record are merged into one (first baseRev, last newRev), so undo goes back to the first state.
+// Returns { list, cut }: cut is true if the changeset has more correct entries than MAX_CS_UNITS.
+function csEntries(cs){
+  const ok = (Array.isArray(cs && cs.units) ? cs.units : []).filter(u => u && typeof u === 'object' && typeof u.unit === 'string' && RE_UNIT_PATH.test(u.unit)
+    && CS_OPS.includes(u.op) && Number.isInteger(u.baseRev) && u.baseRev >= 0 && (u.newRev === undefined || u.newRev === null || Number.isInteger(u.newRev)));
+  // A run is a group of entries for one record where each entry starts at the revision where the one before ended
+  // (or a create after a delete). A gap means that someone else changed the record in between: start a new run.
+  const runs = [], lastRun = new Map();
+  for (const u of ok) {
+    const run = lastRun.get(u.unit), prev = run && run.at(-1);
+    const follows = prev && ((prev.op !== 'delete' && u.op !== 'create' && Number.isInteger(prev.newRev) && u.baseRev === prev.newRev) || (prev.op === 'delete' && u.op === 'create'));
+    if (follows) run.push(u); else { const r = [u]; runs.push(r); lastRun.set(u.unit, r); }
+  }
+  const list = [];
+  for (const arr of runs) {
+    const unit = arr[0].unit, first = arr[0], last = arr[arr.length - 1];
+    let op = first.op === 'create' ? (last.op === 'delete' ? null : 'create') : (last.op === 'delete' ? 'delete' : 'edit');
+    if (!op) continue;                       // created and deleted in the same changeset: nothing to show or undo
+    list.push({ unit, op, baseRev: op === 'create' ? 0 : first.baseRev, newRev: op === 'delete' ? null : last.newRev, merged: arr.length });
+  }
+  return { list: list.slice(0, MAX_CS_UNITS), cut: list.length > MAX_CS_UNITS };
+}
+const textOf = (v, max) => typeof v === 'string' ? v.slice(0, max || MAX_TEXT_CHARS_SHOWN) : '';
+const listOf = v => Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 50) : [];
+function timeText(at){ const m = typeof at === 'string' && /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(at); return m ? m[1] + ' ' + m[2] + ' UTC' : ''; }
+// Summary text: **bold** and `code` only. All text goes in with textContent.
+function richText(parent, text, max){
+  const box = el('div', { class: 'ctext' }, parent);
+  for (const para of textOf(text, max).split(/\n{2,}/)) {
+    const p = el('p', null, box);
+    for (const part of para.split(/(\*\*[^*\n]{1,200}\*\*|`[^`\n]{1,200}`)/)) {
+      if (!part) continue;
+      if (/^\*\*[^*\n]{1,200}\*\*$/.test(part)) el('b', null, p, part.slice(2, -2));
+      else if (/^`[^`\n]{1,200}`$/.test(part)) el('code', null, p, part.slice(1, -1));
+      else p.appendChild(document.createTextNode(part));
+    }
+  }
+  return box;
+}
+
+/* ---------- diffs ---------- */
+const PART_FIELDS = ['type', 'value', 'model', 'sheet', 'rot', 'mirror', 'mpn', 'footprint'];
+const show = v => v === undefined || v === null || v === '' ? '' : typeof v === 'string' ? v : JSON.stringify(v);
+function partText(p){
+  const t = C.TYPES[p.type] || {};
+  const v = t.value ? show(p.value) : p.type === 'SHEET' ? ((S.work.sheets[p.sheet] || S.base.sheets[p.sheet] || {}).name || show(p.sheet)) : show(p.model);
+  return show(p.type) + (v ? ' ' + v : '') + ' at (' + p.x + ',' + p.y + ')';
+}
+function countDiff(a, b, key){
+  const m = new Map();
+  for (const x of a || []) if (x) { const k = key(x); m.set(k, (m.get(k) || 0) - 1); }
+  for (const x of b || []) if (x) { const k = key(x); m.set(k, (m.get(k) || 0) + 1); }
+  let add = 0, del = 0;
+  for (const [, n] of m) { if (n > 0) add += n; else del -= n; }
+  return { add, del, map: m };
+}
+// Rows: [change, item, before, after]. refs: refs of parts that were added or changed (for "Show on sheet").
+function sheetDiff(a, b){
+  a = a || {}; b = b || {};
+  const rows = [], refs = new Set();
+  if (show(a.name) !== show(b.name)) rows.push(['Sheet renamed', '', show(a.name), show(b.name)]);
+  const byRef = list => { const m = new Map(); for (const p of Array.isArray(list) ? list : []) if (p && typeof p.ref === 'string') m.set(p.ref.toUpperCase(), p); return m; };
+  const pa = byRef(a.parts), pb = byRef(b.parts);
+  for (const [k, p] of pb) {
+    const o = pa.get(k);
+    if (!o) { rows.push(['Part added', p.ref, '', partText(p)]); refs.add(k); continue; }
+    for (const f of PART_FIELDS) if (show(o[f]) !== show(p[f])) { rows.push(['Part changed', p.ref + ': ' + f, show(o[f]), show(p[f])]); refs.add(k); }
+    if (o.x !== p.x || o.y !== p.y) { rows.push(['Part moved', p.ref, '(' + o.x + ',' + o.y + ')', '(' + p.x + ',' + p.y + ')']); refs.add(k); }
+  }
+  for (const [k, o] of pa) if (!pb.has(k)) rows.push(['Part removed', o.ref, partText(o), '']);
+  const wd = countDiff(a.wires, b.wires, w => Array.isArray(w.a) && Array.isArray(w.b) ? [w.a + '', w.b + ''].sort().join(' to ') : '?');
+  if (wd.add || wd.del) rows.push(['Wires', '', wd.del ? wd.del + ' removed' : '', wd.add ? wd.add + ' added' : '']);
+  const ld = countDiff(a.labels, b.labels, l => show(l.name) + ' at (' + l.x + ',' + l.y + ')');
+  for (const [k, n] of ld.map) if (n) rows.push([n > 0 ? 'Label added' : 'Label removed', k, n < 0 ? k : '', n > 0 ? k : '']);
+  const gd = countDiff(a.grounds, b.grounds, g => g.x + ',' + g.y);
+  if (gd.add || gd.del) rows.push(['Grounds', '', gd.del ? gd.del + ' removed' : '', gd.add ? gd.add + ' added' : '']);
+  const byName = list => { const m = new Map(); (Array.isArray(list) ? list : []).forEach((p, i) => { if (p && typeof p.name === 'string') m.set(p.name.toUpperCase(), { p, i }); }); return m; };
+  const oa = byName(a.ports), ob = byName(b.ports);
+  for (const [k, { p, i }] of ob) {
+    const o = oa.get(k);
+    if (!o) { rows.push(['Port added', p.name, '', show(p.dir) + ', node ' + (i + 1)]); continue; }
+    if (show(o.p.dir) !== show(p.dir)) rows.push(['Port changed', p.name + ': dir', show(o.p.dir), show(p.dir)]);
+    if (o.i !== i) rows.push(['Port order', p.name, 'node ' + (o.i + 1), 'node ' + (i + 1)]);
+    if (o.p.x !== p.x || o.p.y !== p.y) rows.push(['Port moved', p.name, '(' + o.p.x + ',' + o.p.y + ')', '(' + p.x + ',' + p.y + ')']);
+  }
+  for (const [k, { p }] of oa) if (!ob.has(k)) rows.push(['Port removed', p.name, show(p.dir), '']);
+  return { rows, refs };
+}
+function unitDiff(path, a, b){
+  if (path.startsWith('sheets/')) return sheetDiff(a, b);
+  const rows = [];
+  const fields = path === 'meta/project' ? ['title', 'top', 'active', 'analyses'] : ['name', 'kind', 'license', 'source'];
+  for (const f of fields) if (show((a || {})[f]) !== show((b || {})[f])) rows.push([path === 'meta/project' ? 'Project changed' : 'Model changed', f, show((a || {})[f]).slice(0, 200), show((b || {})[f]).slice(0, 200)]);
+  const full = r => r && typeof r.text === 'string' ? r.text : '';     // compare the full text; only the display is limited
+  const text = path.startsWith('models/') && full(a) !== full(b) ? [full(a), full(b)] : null;
+  return { rows, refs: new Set(), text };
+}
+// Line diff with the longest common subsequence. Returns [{t: ' '|'+'|'-', s}], or null if the texts are too long.
+function lineDiff(x, y){
+  const a = String(x || '').split('\n'), b = String(y || '').split('\n');
+  const n = a.length, m = b.length;
+  if (n * m > MAX_DIFF_CELLS) return null;
+  const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { out.push({ t: ' ', s: a[i] }); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) out.push({ t: '-', s: a[i++] });
+    else out.push({ t: '+', s: b[j++] });
+  }
+  while (i < n) out.push({ t: '-', s: a[i++] });
+  while (j < m) out.push({ t: '+', s: b[j++] });
+  return out;
+}
+function drawLineDiff(parent, a, b, context){
+  const d = lineDiff(a, b);
+  const pre = el('pre', { class: 'diff' }, parent);
+  if (!d) { pre.textContent = 'The texts are too long to compare here.'; return; }
+  const keep = new Set();
+  d.forEach((x, k) => { if (x.t !== ' ') for (let q = k - (context || 2); q <= k + (context || 2); q++) keep.add(q); });
+  let gap = false;
+  d.forEach((x, k) => {
+    if (!keep.has(k)) { if (!gap) el('span', { class: 'c' }, pre, '…'); gap = true; return; }
+    gap = false;
+    el('span', { class: x.t === '+' ? 'a' : x.t === '-' ? 'd' : 'c' }, pre, x.t + ' ' + x.s);
+  });
+  if (!keep.size) pre.textContent = 'No difference.';
+}
+function drawRows(parent, rows){
+  if (!rows.length) { el('p', { class: 'hint' }, parent, 'No difference in this record.'); return; }
+  const tb = el('table', { class: 'dtab' }, parent);
+  const hr = el('tr', null, tb); for (const h of ['Change', 'Item', 'Before', 'After']) el('th', null, hr, h);
+  for (const r of rows.slice(0, 300)) { const tr = el('tr', null, tb); r.forEach((c, i) => el('td', { class: i === 2 && c ? 'd' : i === 3 && c ? 'a' : null }, tr, c)); }
+  if (rows.length > 300) el('p', { class: 'hint' }, parent, (rows.length - 300) + ' more rows are not shown.');
+}
+
+/* ---------- history records ---------- */
+async function histRec(key, rev){
+  try {
+    const d = await withRetry(() => S.db.doc('history/' + histKey(key) + '@' + rev).get());
+    const v = d.exists ? d.data() : null;
+    return v && v.unit === recPath(key) && v.rev === rev && v.record && typeof v.record === 'object' && !Array.isArray(v.record) ? v.record : null;
+  } catch (e) { return null; }
+}
+async function histList(key){
+  const snap = await withRetry(() => S.db.collection('history').where('unit', '==', recPath(key)).get());
+  return snap.docs.map(d => d.data()).filter(v => v && Number.isInteger(v.rev) && v.record && typeof v.record === 'object').sort((a, b) => b.rev - a.rev);
+}
+const needDb = (b, what) => { el('p', null, b, what + ' needs the project database. It is not available in browser-only mode.'); };
+
+/* ---------- Activity ---------- */
+function applyChangesets(snap){
+  const list = [];
+  for (const d of snap.docs) {
+    const v = d.data();
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+    list.push({ id: d.id, v });
+  }
+  list.sort((x, y) => (textOf(y.v.at) > textOf(x.v.at) ? 1 : textOf(y.v.at) < textOf(x.v.at) ? -1 : 0) || ((+y.v.n || 0) - (+x.v.n || 0)));
+  S.changesets = list;
+  renderActivityDot();
+  if (S.activityOpen) S.activityOpen();
+}
+function seenCs(){ try { return localStorage.getItem(SEEN_CS_KEY) || ''; } catch (e) { return S.seenCsMem || ''; } }
+function setSeenCs(at){ const now = nowIso(); if (at > now) at = now; S.seenCsMem = at; try { localStorage.setItem(SEEN_CS_KEY, at); } catch (e) { /* memory only */ } }
+function renderActivityDot(){
+  const seen = seenCs();
+  const now = nowIso();
+  const fresh = (S.changesets || []).some(c => { const at = textOf(c.v.at); return c.v.by === 'claude' && (at > now ? now : at) > seen; });
+  $('#btnActivity').classList.toggle('dot-after', fresh);
+}
+function stateChip(parent, state){
+  const st = CS_STATES.includes(state) ? state : 'unknown';
+  el('span', { class: 'chip st-' + st }, parent, st);
+}
+function activityDialog(){
+  modal('Activity', (b, close) => {
+    if (S.mode !== 'db') { needDb(b, 'Activity'); el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close; return; }
+    el('p', { class: 'hint' }, b, 'Changes that Claude made, newest first. Review a change, or undo it while the records did not change later.');
+    const list = el('div', { id: 'alist' }, b);
+    const draw = () => {
+      list.textContent = '';
+      const cs = (S.changesets || []).slice(0, MAX_CS_SHOWN);
+      if (!cs.length) el('p', null, list, 'No changesets yet.');
+      for (const { id, v } of cs) {
+        const card = el('div', { class: 'acard', 'data-cs': id }, list);
+        const head = el('div', { class: 'head' }, card);
+        el('b', null, head, '#' + (Number.isInteger(v.n) ? v.n : '?'));
+        stateChip(head, v.state);
+        el('span', { class: 'hint' }, head, (v.by === 'claude' ? 'Claude' : v.by === 'you' ? 'You' : 'Unknown') + (timeText(v.at) ? ' · ' + timeText(v.at) : ''));
+        richText(card, v.summary);
+        const chips = el('div', { class: 'chips' }, card);
+        const ce = csEntries(v);
+        for (const u of ce.list) el('span', { class: 'chip' }, chips, u.op + ' ' + unitName(u.unit) + (u.op === 'edit' ? ' (rev ' + u.baseRev + ' → ' + (u.newRev ?? '?') + ')' : ''));
+        if (ce.cut) el('span', { class: 'chip' }, chips, 'more than ' + MAX_CS_UNITS + ' records');
+        const t = v.tests && typeof v.tests === 'object' ? v.tests : null;
+        if (t) {
+          const line = el('div', { class: 'hint' }, card, 'Tests: ' + textOf(t.state, 40) + (t.command ? ' · ' : ''));
+          if (t.command) el('code', null, line, textOf(t.command, 200));
+          if (t.log) { const det = el('details', null, card); el('summary', null, det, 'Test log'); el('pre', { class: 'diff' }, det, textOf(t.log)); }
+        }
+        const lst = (label, arr) => { if (!arr.length) return; const d = el('div', { class: 'hint' }, card, label + ': '); const ul = el('ul', null, d); for (const x of arr) el('li', null, ul, x); };
+        lst('Open points', listOf(v.open)); lst('Not tested', listOf(v.untested)); lst('Notes from Claude', listOf(v.notes)); lst('Notes from the undo', listOf(v.undoNotes));
+        const cn = Array.isArray(v.comments) ? v.comments.filter(x => Number.isInteger(x) && x > 0).slice(0, 50) : [];
+        if (cn.length) el('div', { class: 'hint' }, card, 'Comments: ' + cn.map(x => '#' + x).join(', '));
+        const r = el('div', { class: 'btns' }, card);
+        el('button', { 'data-ra': 'review' }, r, 'Review').onclick = () => reviewDialog(id);
+      }
+    };
+    draw();
+    S.activityOpen = draw;
+    const r = el('div', { class: 'btns' }, b);
+    el('button', null, r, 'Close').onclick = () => { S.activityOpen = null; close(); };
+    const newest = (S.changesets || []).map(c => textOf(c.v.at)).sort().pop();
+    if (newest) setSeenCs(newest);
+    renderActivityDot();
+  }, true);
+}
+// The records before and after a changeset entry, with notes for later changes.
+async function entryRecords(u){
+  const key = keyOf(u.unit), cur = getUnit('base', key), notes = [];
+  const old = u.op === 'create' ? null : await histRec(key, u.baseRev);
+  if (u.op !== 'create' && !old) notes.push('The revision ' + u.baseRev + ' is not in the history any more.');
+  let nw = null;
+  if (u.op !== 'delete' && !Number.isInteger(u.newRev)) notes.push('The changeset does not give the new revision of the ' + unitName(u.unit) + '.');
+  else if (u.op !== 'delete') {
+    if (cur && Number.isInteger(u.newRev) && (+cur.rev || 0) === u.newRev) nw = cur;
+    else {
+      nw = Number.isInteger(u.newRev) ? await histRec(key, u.newRev) : null;
+      notes.push(cur ? 'The ' + unitName(u.unit) + ' changed after this changeset (now rev ' + cur.rev + ').' : 'The ' + unitName(u.unit) + ' was deleted after this changeset.');
+    }
+  } else if (cur) notes.push('The ' + unitName(u.unit) + ' exists again.');
+  return { key, old, nw, notes };
+}
+function stateWith(base, recs, which){
+  const st = clone({ project: base.project, sheets: base.sheets, models: base.models });
+  for (const r of recs) {
+    const v = r[which];
+    if (r.key === 'project') st.project = v ? clone(v) : null;
+    else { const [c, id] = r.key.split('/'); if (v) st[c][id] = clone(v); else delete st[c][id]; }
+  }
+  return st;
+}
+function reviewDialog(cid){
+  const item = (S.changesets || []).find(c => c.id === cid);
+  if (!item) return;
+  const v = item.v;
+  modal('Changeset #' + (Number.isInteger(v.n) ? v.n : '?'), async (b, close, alive) => {
+    const wait = el('p', { class: 'hint' }, b, 'Loading the revisions…');
+    const ce = csEntries(v), entries = ce.list;
+    const recs = [];
+    for (const u of entries) recs.push({ u, ...(await entryRecords(u)) });
+    if (!alive()) return;
+    wait.remove();
+    richText(b, v.summary);
+    let hl = null;
+    for (const r of recs) {
+      const sec = el('div', { class: 'rvf' }, b);
+      el('h3', null, sec, unitName(r.u.unit) + ': ' + r.u.op + (r.u.op === 'edit' ? ' (rev ' + r.u.baseRev + ' → ' + (r.u.newRev ?? '?') + ')' : ''));
+      if (r.u.merged > 1) el('p', { class: 'hint' }, sec, 'The changeset has ' + r.u.merged + ' entries for this record. They are shown as one change.');
+      for (const n of r.notes) el('p', { class: 'rvnote' }, sec, n);
+      const d = unitDiff(r.u.unit, r.old, r.nw);
+      if (d.rows.length || !d.text) drawRows(sec, d.rows);
+      if (d.text) drawLineDiff(sec, d.text[0], d.text[1]);
+      if (!hl && r.u.unit.startsWith('sheets/') && d.refs.size && r.nw) hl = { sid: r.u.unit.slice(7), refs: d.refs };
+    }
+    if (!entries.length) el('p', null, b, 'This changeset lists no records.');
+    if (ce.cut) el('p', { class: 'rvnote' }, b, 'The changeset has more than ' + MAX_CS_UNITS + ' records. Only the first ' + MAX_CS_UNITS + ' are shown, and undo is not possible.');
+    if (entries.length) {
+      const before = C.makeNetlist(stateWith(S.base, recs, 'old')), after = C.makeNetlist(stateWith(S.base, recs, 'nw'));
+      const det = el('details', null, b);
+      el('summary', null, det, 'Netlist difference');
+      drawLineDiff(det, before.ok ? before.text : '(netlist with errors)', after.ok ? after.text : '(netlist with errors)', 1);
+    }
+    const r = el('div', { class: 'btns' }, b);
+    if (hl && S.work.sheets[hl.sid]) el('button', null, r, 'Show on sheet').onclick = () => { close(); showOnSheet(hl); };
+    if (v.state === 'applied' && editable() && entries.length && !ce.cut) el('button', { class: 'danger' }, r, 'Undo this changeset').onclick = () => confirmUndo(cid, b, close, alive);
+    if (v.state === 'proposed') el('p', { class: 'hint' }, b, 'This is a proposal. Apply and reject come in a later version (M4).');
+    el('button', null, r, 'Close').onclick = close;
+  }, true);
+}
+function confirmUndo(cid, b, close, alive){
+  b.textContent = '';
+  el('p', null, b, 'Undo this changeset? The page writes the old revisions back as new revisions. Records that changed later stay as they are.');
+  const r = el('div', { class: 'btns' }, b);
+  el('button', { class: 'danger' }, r, 'Undo').onclick = async () => {
+    r.querySelectorAll('button').forEach(x => x.disabled = true);
+    const res = await busy(() => undoChangeset(cid));
+    const ok = res.done && !res.failed && !res.stateFailed;
+    const title = res.refused ? 'Changeset not undone' : ok ? 'Changeset undone' : res.done && !res.failed ? 'Records undone, state not saved' : res.done ? 'Changeset partly undone' : 'Changeset not undone';
+    const text = res.refused || (ok ? (res.notes.length ? 'Some records were not undone:' : 'All records were undone.')
+      : res.done && !res.failed ? 'The records were undone, but the state of the changeset was not saved:'
+      : res.done ? 'Some records were undone, but errors occurred. The changeset stays "applied":' : 'No record was undone. The changeset stays "applied":');
+    // the user can close the dialog while the undo runs: then show the result as a message
+    if (!alive()) { toast(title + ': ' + (res.refused || (res.notes && res.notes[0]) || 'done') + '.', ok ? undefined : 'err'); return; }
+    b.textContent = '';
+    $('#mdT').textContent = title;
+    el('p', null, b, text);
+    if (res.notes && res.notes.length) { const ul = el('ul', null, b); for (const n of res.notes) el('li', null, ul, n); }
+    el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close;
+  };
+  el('button', null, r, 'Cancel').onclick = close;
+}
+// A name in an old revision can be in use by another sheet or model now. Then a restore would break the netlist.
+function nameClash(path, rec, which){
+  if (path === 'meta/project' || !rec || typeof rec.name !== 'string') return false;
+  const id = path.split('/')[1], u = rec.name.toUpperCase();
+  const st = S[which || 'base'];
+  return !!C.BUILTIN[u] || Object.keys(st.sheets).some(k => k !== id && String(st.sheets[k] && st.sheets[k].name).toUpperCase() === u)
+    || Object.keys(st.models).some(k => k !== id && String(st.models[k] && st.models[k].name).toUpperCase() === u);
+}
+// Returns { refused } or { done, failed, stateFailed, notes }.
+// 1. Read every record and plan the undo. 2. Check the names of the result. 3. Write.
+// The state becomes "undone" only if at least one record was undone and no write failed.
+// Records that an undo writes carry changeset "undo:<cid>". Thus a second try knows them, if the state was not saved.
+// Undo messages go to undoNotes; the notes of Claude stay as they are.
+async function undoChangeset(cid){
+  const ref = S.db.doc('changesets/' + cid), mark = 'undo:' + cid;
+  let cs;
+  try { const snap = await withRetry(() => ref.get()); cs = snap.exists ? snap.data() : null; } catch (e) { return { refused: 'Could not read the changeset (' + (e && e.code) + ').' }; }
+  if (!cs || cs.state !== 'applied') return { refused: 'The changeset is not in the state "applied" any more.' };
+  const ce = csEntries(cs), entries = ce.list;
+  if (ce.cut) return { refused: 'The changeset has more than ' + MAX_CS_UNITS + ' records. The page does not undo it.' };
+  if (!entries.length) return { refused: 'The changeset lists no records.' };
+  const blocked = entries.map(u => keyOf(u.unit)).filter(k => isDirty(k) || S.conflicts.has(k));
+  if (blocked.length) return { refused: 'Save or discard your edits first: ' + blocked.map(k => unitName(recPath(k))).join(', ') + '.' };
+  const notes = [];
+  // 1. plan
+  const plan = [];
+  try {
+    for (const u of entries) {
+      const key = keyOf(u.unit), name = unitName(u.unit);
+      const cur = await withRetry(() => S.db.doc(u.unit).get());
+      const curData = cur.exists ? cur.data() : null, curRev = curData ? +curData.rev || 0 : 0;
+      const p = { u, key, name, curData, curRev, action: 'skip', old: null };
+      plan.push(p);
+      if (curData && curData.changeset === mark) { p.action = 'already'; continue; }
+      if (u.op !== 'delete' && !Number.isInteger(u.newRev)) { notes.push('The ' + name + ' was not undone: the changeset does not give its new revision.'); continue; }
+      if (u.op === 'delete' ? !!curData : (!curData || curRev !== u.newRev)) { notes.push(u.op === 'delete' ? 'The ' + name + ' was not restored: it exists again.' : 'The ' + name + ' was not undone: it changed later.'); continue; }
+      if (u.op !== 'create') {
+        p.old = await histRec(key, u.baseRev);
+        if (!p.old) { notes.push('The ' + name + ' was not undone: revision ' + u.baseRev + ' is not in the history.'); continue; }
+      }
+      p.action = u.op === 'create' ? 'delete' : 'write';
+    }
+  } catch (e) { return { refused: 'Could not read the records (' + (e && e.code || 'error') + '). Nothing was changed.' }; }
+  // 2. names after the undo: two sheets or models must not have the same name
+  const names = new Map();
+  for (const c of ['sheets', 'models']) for (const id of Object.keys(S.base[c])) { const r = S.base[c][id]; if (r && typeof r.name === 'string') names.set(c + '/' + id, r.name.toUpperCase()); }
+  for (const p of plan) {
+    if (p.u.unit === 'meta/project') continue;
+    if (p.action === 'delete') names.delete(p.u.unit);
+    else if (p.action === 'write' && typeof p.old.name === 'string') names.set(p.u.unit, p.old.name.toUpperCase());
+    else if (p.curData && typeof p.curData.name === 'string') names.set(p.u.unit, p.curData.name.toUpperCase());
+  }
+  const seen = new Map();
+  for (const [path, n] of names) {
+    if (C.BUILTIN[n] || (seen.has(n) && seen.get(n) !== path)) return { refused: 'The undo would give two sheets or models the name ' + n + '. Nothing was changed.' };
+    seen.set(n, path);
+  }
+  // 3. write, in reverse order
+  let done = 0, failed = 0;
+  for (const p of plan.slice().reverse()) {
+    if (p.action === 'already') { done++; continue; }
+    if (p.action === 'skip') continue;
+    const dref = S.db.doc(p.u.unit);
+    try {
+      const again = await withRetry(() => dref.get());
+      const d = again.exists ? again.data() : null;
+      if ((d ? +d.rev || 0 : 0) !== p.curRev || !!d !== !!p.curData) { notes.push('The ' + p.name + ' was not undone: it changed during the undo.'); continue; }
+      const rec = (old, rev) => ({ ...strip(old), rev, by: 'you', byUser: S.uid || null, at: nowIso(), changeset: mark });
+      if (p.action === 'delete') { await saveHistory(p.key, p.curData); await withRetry(() => dref.delete()); }
+      else if (p.curData) { await saveHistory(p.key, p.curData); await withRetry(() => dref.set(rec(p.old, p.curRev + 1))); }
+      else { const rev = (await lastHistRev(p.key)) + 1; await withRetry(() => dref.set(rec(p.old, rev))); }
+      done++;
+    } catch (e) { failed++; notes.push('The ' + p.name + ' was not undone (' + (e && e.code || 'error') + ').'); }
+  }
+  let stateFailed = false;
+  if (done) {
+    const upd = failed ? { ...cs, undoNotes: notes, undoTriedAt: nowIso() } : { ...cs, state: 'undone', undoNotes: notes, undoneAt: nowIso(), undoneBy: 'you' };
+    try { await withRetry(() => ref.set(upd)); }
+    catch (e) { stateFailed = true; notes.push('The state of the changeset was not saved (' + (e && e.code) + '). Select Undo again to save it.'); }
+  }
+  return { done, failed, stateFailed, notes };
+}
+function showOnSheet(hl){
+  S.hl = hl;
+  if (S.cur !== hl.sid) { S.path = [{ sid: hl.sid }]; openSheet(hl.sid, true); } else render();
+  toast('Changed parts have a dashed outline. Press Esc to remove it.');
+}
+function drawHighlight(L, s){
+  if (!S.hl || S.hl.sid !== S.cur) return;
+  for (const p of s.parts || []) {
+    if (!p || typeof p.ref !== 'string' || !S.hl.refs.has(p.ref.toUpperCase()) || !C.TYPES[p.type]) continue;
+    const b = p.type === 'SHEET' ? [0, 0, 8, C.blockShape(S.work.sheets[p.sheet]).h] : BBOX[p.type];
+    const r = rotBox(b, p.rot, p.mirror === true);
+    el('rect', { class: 'hl', x: p.x + r[0] - .6, y: p.y + r[1] - .6, width: r[2] - r[0] + 1.2, height: r[3] - r[1] + 1.2, rx: .4 }, L);
+  }
+}
+
+/* ---------- sheet history and restore ---------- */
+function historyDialog(sid){
+  const key = 'sheets/' + sid, name = (S.work.sheets[sid] || S.base.sheets[sid] || {}).name || sid;
+  modal('History of sheet ' + name, async (b, close, alive) => {
+    if (S.mode !== 'db') { needDb(b, 'The history'); el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close; return; }
+    let list = [];
+    try { list = await histList(key); } catch (e) { el('p', { class: 'hint err' }, b, 'Could not read the history (' + (e && e.code) + ').'); }
+    if (!alive()) return;
+    const cur = S.base.sheets[sid];
+    el('p', { class: 'hint' }, b, 'The project keeps the last ' + HISTORY_KEEP + ' revisions. Current revision: ' + (cur ? cur.rev : 'none') + '.');
+    if (!list.length) el('p', null, b, 'No older revisions.');
+    for (const h of list) {
+      const row = el('div', { class: 'hrow' }, b);
+      const r = h.record;
+      el('span', null, row, 'rev ' + h.rev + ' · ' + (r.by === 'claude' ? 'Claude' : r.by === 'you' ? 'You' : '?') + (timeText(r.at) ? ' · ' + timeText(r.at) : ''));
+      el('span', { style: 'flex:1' }, row);
+      el('button', { 'data-v': 'cmp:' + h.rev }, row, 'Compare').onclick = () => compareDialog('Sheet ' + name + ': rev ' + h.rev + ' and your current sheet', key, r, S.work.sheets[sid] || null, () => historyDialog(sid), editable() ? () => restoreRev(sid, h.rev, r) : null);
+    }
+    el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close;
+  }, true);
+}
+function compareDialog(title, key, before, after, back, restore){
+  modal(title, (b, close) => {
+    el('p', { class: 'hint' }, b, 'Before: the older revision. After: your current version.');
+    const d = unitDiff(recPath(key), before, after);
+    if (d.rows.length || !d.text) drawRows(b, d.rows);
+    if (d.text) drawLineDiff(b, d.text[0], d.text[1]);
+    const r = el('div', { class: 'btns' }, b);
+    if (restore) el('button', { class: 'primary' }, r, 'Restore this revision').onclick = () => { close(); restore(); };
+    if (back) el('button', null, r, 'Back').onclick = back;
+    el('button', null, r, 'Close').onclick = close;
+  }, true);
+}
+function restoreRev(sid, rev, rec){
+  if (nameClash('sheets/' + sid, rec, 'work')) { toast('Revision ' + rev + ' is not restored: its name ' + String(rec.name) + ' is used by another sheet or model now.', 'err'); return; }
+  const content = strip(clone(rec));
+  if (S.work.sheets[sid]) {
+    const prev = S.cur; S.cur = sid;
+    mutate(s => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, content); });
+    S.cur = prev;
+  } else { S.work.sheets[sid] = content; changed(); }
+  S.path = [{ sid }]; openSheet(sid, true);
+  toast('Revision ' + rev + ' is now an unsaved edit. Save to keep it, or undo it.');
+}
+function restoreDeletedDialog(){
+  modal('Restore a deleted sheet', async (b, close, alive) => {
+    if (S.mode !== 'db') { needDb(b, 'Restore'); el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close; return; }
+    const latest = new Map();
+    try {
+      const snap = await withRetry(() => S.db.collection('history').get());
+      for (const d of snap.docs) {
+        const v = d.data();
+        if (!v || typeof v.unit !== 'string' || !/^sheets\/s_[a-z0-9_]{1,32}$/.test(v.unit) || !Number.isInteger(v.rev) || !v.record || typeof v.record !== 'object') continue;
+        const sid = v.unit.slice(7);
+        if (S.base.sheets[sid] || S.work.sheets[sid]) continue;
+        if (!latest.has(sid) || latest.get(sid).rev < v.rev) latest.set(sid, v);
+      }
+    } catch (e) { el('p', { class: 'hint err' }, b, 'Could not read the history (' + (e && e.code) + ').'); }
+    if (!alive()) return;
+    if (!latest.size) el('p', null, b, 'No deleted sheets in the history.');
+    for (const [sid, v] of latest) {
+      const row = el('div', { class: 'hrow' }, b);
+      el('span', null, row, show(v.record.name) + ' (rev ' + v.rev + (timeText(v.record.at) ? ', ' + timeText(v.record.at) : '') + ')');
+      el('span', { style: 'flex:1' }, row);
+      el('button', { disabled: !editable() }, row, 'Restore').onclick = () => {
+        const nm = String(v.record.name || '');
+        const e = C.validSheetName(nm) ? (nameTaken(nm, sid) ? 'The name ' + nm + ' is used now. Rename the other sheet first.' : '') : 'The old sheet name is not correct.';
+        if (e) { toast(e, 'err'); return; }
+        S.work.sheets[sid] = strip(clone(v.record)); close(); changed();
+        S.path = [{ sid }]; openSheet(sid, true);
+        toast('Sheet ' + nm + ' is restored as an unsaved edit. Save to keep it.');
+      };
+    }
+    el('div', { class: 'btns' }, b).appendChild(el('button', null, null, 'Close')).onclick = close;
+  }, true);
+}
+function conflictCompare(){
+  modal('Compare with the other revision', (b, close) => {
+    el('p', { class: 'hint' }, b, 'Before: the other revision in the project. After: your unsaved edits.');
+    for (const [k, remote] of S.conflicts) {
+      el('h3', null, b, unitName(recPath(k)) + (remote ? ' (their rev ' + remote.rev + ', by ' + (remote.by === 'claude' ? 'Claude' : show(remote.by) || '?') + ')' : ' (deleted in the project)'));
+      const d = unitDiff(recPath(k), remote, getUnit('work', k));
+      if (d.rows.length || !d.text) drawRows(b, d.rows);
+      if (d.text) drawLineDiff(b, d.text[0], d.text[1]);
+    }
+    const r = el('div', { class: 'btns' }, b);
+    el('button', null, r, 'Load theirs').onclick = () => { close(); $('#btnTheirs').click(); };
+    el('button', null, r, 'Keep mine').onclick = () => { close(); $('#btnMine').click(); };
+    el('button', null, r, 'Close').onclick = close;
+  }, true);
+}
+
+/* ---------- M3: comments on parts, nets and points ---------- */
+const CM_KINDS = { note: 'Note', question: 'Question', bug: 'Bug', todo: 'To-do', idea: 'Idea' };
+const CM_PRIOS = { high: 'High', normal: 'Normal', low: 'Low' };
+const CM_PRIO_RANK = { high: 0, normal: 1, low: 2 };
+const MAX_COMMENT_CHARS = 20000, MAX_COMMENTS_SHOWN = 1000, MAX_REPLIES_SHOWN = 200, FLASH_MS = 1600;
+const RE_COMMENT_ID = /^[A-Za-z0-9_-]{1,64}$/, CM_COUNTER = 'meta/comments';
+const ownKey = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+const cmKind = c => ownKey(CM_KINDS, c.kind) ? c.kind : 'note';
+const cmPrio = c => ownKey(CM_PRIOS, c.priority) ? c.priority : 'normal';
+// A correct anchor: a part reference, a named net, or a grid point (spec 8.3).
+function validAnchor(a){
+  if (!a || typeof a !== 'object') return false;
+  if (a.kind === 'part') return C.validRef(a.ref);
+  if (a.kind === 'net') return C.validNet(a.net) && !C.isGroundName(a.net);
+  if (a.kind === 'point') return Number.isInteger(a.x) && Number.isInteger(a.y) && Math.abs(a.x) <= 10000 && Math.abs(a.y) <= 10000;
+  return false;
+}
+// The page uses only records with a number, a sheet ID, a correct anchor and a text. Others are ignored.
+function applyComments(snap){
+  const list = [];
+  let maxN = 0;
+  for (const d of snap.docs) {
+    const v = d.data();
+    // Count the numbers of all records, also of records that the page ignores, so a new number is never used two times.
+    if (v && Number.isInteger(v.n) && v.n > maxN) maxN = v.n;
+    if (list.length >= MAX_COMMENTS_SHOWN) continue;
+    if (!RE_COMMENT_ID.test(d.id) || !v || typeof v !== 'object' || !Number.isInteger(v.n) || v.n < 1) continue;
+    if (typeof v.sheet !== 'string' || !/^s_[a-z0-9_]{1,32}$/.test(v.sheet) || !validAnchor(v.anchor) || typeof v.text !== 'string') continue;
+    list.push({ ...v, id: d.id });
+  }
+  S.comments = list;
+  S.cm.maxN = maxN;
+  S.cm.loaded = true;
+  renderCommentButton(); renderItems(); scheduleComments();
+}
+function anchorText(sid, a){
+  const s = S.work.sheets[sid] || S.base.sheets[sid];
+  const where = a.kind === 'part' ? a.ref : a.kind === 'net' ? 'net ' + a.net : 'point (' + a.x + ',' + a.y + ')';
+  return where + ' · sheet ' + (s && s.name || sid);
+}
+// Where the comment is now: { x, y } in grid units, or { gone } / { outdated } with a reason.
+function anchorOf(c){
+  const s = S.work.sheets[c.sheet];
+  if (!s) return { gone: true };
+  const a = c.anchor;
+  if (a.kind === 'part') {
+    const u = a.ref.toUpperCase();
+    const i = (s.parts || []).findIndex(p => p && typeof p.ref === 'string' && p.ref.toUpperCase() === u && C.TYPES[p.type]);
+    if (i < 0) return { outdated: 'the part ' + a.ref + ' is not on the sheet' };
+    const p = s.parts[i];
+    const b = p.type === 'SHEET' ? [0, 0, 8, C.blockShape(S.work.sheets[p.sheet]).h] : BBOX[p.type];
+    const r = rotBox(b, p.rot, p.mirror === true);
+    return { x: p.x + r[2], y: p.y + r[1], key: 'p:' + i };
+  }
+  if (a.kind === 'net') {
+    const u = a.net.toUpperCase();
+    for (const [list, t] of [['labels', 'l'], ['ports', 'o']]) {
+      const i = (s[list] || []).findIndex(o => o && typeof o.name === 'string' && o.name.toUpperCase() === u);
+      if (i >= 0) return { x: s[list][i].x, y: s[list][i].y, key: t + ':' + i };
+    }
+    return { outdated: 'no label or port ' + a.net + ' on the sheet' };
+  }
+  return { x: a.x, y: a.y };
+}
+function drawCommentMarkers(L, s){
+  if (S.mode !== 'db') return;
+  for (const c of S.comments || []) {
+    if (c.sheet !== S.cur || c.status === 'resolved') continue;
+    const a = anchorOf(c);
+    if (a.x === undefined) continue;
+    // a net marker stands left of the label, so it does not cover the label text
+    const mx = c.anchor.kind === 'net' ? a.x - 1.6 : a.x + .4, my = c.anchor.kind === 'net' ? a.y - 1.2 : a.y - .9;
+    const g = el('g', { class: 'cmark' + (c.waitingFor === 'you' ? ' you' : '') + (S.cm.flash === c.id ? ' flash' : ''), 'data-cmk': c.id, transform: 'translate(' + mx + ' ' + my + ')' }, L);
+    el('path', { d: 'M-.9 -.75h1.8a.35 .35 0 0 1 .35 .35v1a.35 .35 0 0 1 -.35 .35h-1l-.6 .55v-.55h-.2a.35 .35 0 0 1 -.35 -.35v-1a.35 .35 0 0 1 .35 -.35z' }, g);
+    el('text', { x: 0, y: .38, 'text-anchor': 'middle' }, g, String(c.n));
+  }
+}
+function renderCommentButton(){
+  const b = $('#btnComments');
+  const open = (S.comments || []).filter(c => c.status !== 'resolved');
+  const you = open.filter(c => c.waitingFor === 'you').length;
+  let cnt = b.querySelector('.cnt');
+  if (open.length) { if (!cnt) cnt = el('span', { class: 'cnt' }, b); cnt.textContent = open.length > 99 ? '99+' : String(open.length); }
+  else if (cnt) cnt.remove();
+  b.classList.toggle('you', you > 0);
+  b.title = open.length ? open.length + ' open comments' + (you ? ', ' + you + ' waiting for you' : '') : 'Comments';
+}
+let cmT = 0;
+function scheduleComments(){ clearTimeout(cmT); cmT = setTimeout(() => { if (!$('#cpanel').hidden) renderComments(); }, 120); }
+function toggleComments(force){
+  const p = $('#cpanel'), on = force ?? p.hidden;
+  const w0 = cv.getBoundingClientRect().width;
+  p.hidden = !on;
+  $('main').classList.toggle('cm-open', on);
+  $('#btnComments').setAttribute('aria-pressed', String(on));
+  // the canvas gets narrower or wider: keep the point in its middle in the middle
+  S.view.x += (cv.getBoundingClientRect().width - w0) / 2;
+  applyView();
+  if (on) renderComments();
+}
+function renderComments(){
+  const box = $('#clist');
+  const all = S.comments || [], open = all.filter(c => c.status !== 'resolved');
+  for (const b of document.querySelectorAll('#cpanel .cfilter button')) {
+    const f = b.dataset.f, n = f === 'open' ? open.length : f === 'resolved' ? all.length - open.length : all.length;
+    b.setAttribute('aria-pressed', String(f === S.cm.filter)); b.textContent = f[0].toUpperCase() + f.slice(1) + ' (' + n + ')';
+  }
+  $('#cKind').value = S.cm.kind; $('#cSort').value = S.cm.sort;
+  // keep text that is being typed in a reply or edit box
+  const drafts = [...box.querySelectorAll('textarea[data-for]')].map(t => ({ id: t.dataset.for, kind: t.dataset.kind, v: t.value, f: document.activeElement === t }));
+  const top = box.scrollTop;
+  box.textContent = '';
+  if (S.mode !== 'db') { el('p', { class: 'hint' }, box, S.mode === 'init' ? 'Connecting…' : S.mode === 'offline' ? 'The connection to the project data is lost. Reload the page to see the comments.' : 'Comments need the project database. It is not available in browser-only mode.'); return; }
+  const shown = all.filter(c => (S.cm.filter === 'all' || (S.cm.filter === 'open') === (c.status !== 'resolved'))
+    && (S.cm.kind === 'all' || (S.cm.kind === 'you' ? c.status !== 'resolved' && c.waitingFor === 'you' : cmKind(c) === S.cm.kind)));
+  if (!shown.length) {
+    el('p', { class: 'hint' }, box, S.cm.kind !== 'all' ? 'No comments match this filter.' : S.cm.filter === 'resolved' ? 'No resolved comments.'
+      : 'No open comments. Press K, then click a part, a net label or a free place. Or select a part and use Comment in the inspector.');
+    return;
+  }
+  const at = c => Date.parse(c.at) || 0;
+  const sheetName = sid => (S.work.sheets[sid] || S.base.sheets[sid] || {}).name || sid;
+  let list;
+  if (S.cm.sort === 'prio') list = shown.slice().sort((x, y) => (CM_PRIO_RANK[cmPrio(x)] - CM_PRIO_RANK[cmPrio(y)]) || (y.n - x.n));
+  else if (S.cm.sort === 'new') list = shown.slice().sort((x, y) => (at(y) - at(x)) || (y.n - x.n));
+  else list = shown.slice().sort((x, y) => C.natCmp(sheetName(x.sheet), sheetName(y.sheet)) || (x.n - y.n));
+  let lastSheet = null;
+  for (const c of list) {
+    if (S.cm.sort === 'pos' && c.sheet !== lastSheet) { el('div', { class: 'csheet' }, box, 'Sheet ' + sheetName(c.sheet)); lastSheet = c.sheet; }
+    drawCard(box, c);
+  }
+  for (const d of drafts) {
+    const t = box.querySelector('textarea[data-for="' + CSS.escape(d.id) + '"][data-kind="' + d.kind + '"]');
+    if (t) { t.value = d.v; if (d.f) t.focus(); }
+  }
+  box.scrollTop = top;
+}
+function drawCard(box, c){
+  const res = c.status === 'resolved', mine = c.by !== 'claude', a = anchorOf(c);
+  const card = el('div', { class: 'ccard' + (res ? ' res' : '') + (S.cm.flash === c.id ? ' flash' : ''), 'data-id': c.id }, box);
+  const head = el('div', { class: 'chead', 'data-act': 'jump', title: 'Show on the sheet' }, card);
+  el('b', null, head, '#' + c.n);
+  el('span', null, head, anchorText(c.sheet, c.anchor).split(' · ')[0]);
+  el('span', { style: 'flex:1' }, head);
+  el('span', { class: 'hint' }, head, (mine ? 'You' : 'Claude') + (timeText(c.at) ? ' · ' + timeText(c.at) : ''));
+  head.onclick = () => jumpToComment(c);
+  const tags = el('div', { class: 'chips' }, card);
+  if (a.gone) el('span', { class: 'chip' }, tags, 'Sheet deleted');
+  else if (a.outdated) el('span', { class: 'chip', title: a.outdated }, tags, 'Outdated: ' + a.outdated);
+  if (res) el('span', { class: 'chip' }, tags, 'Resolved' + (c.resolvedBy === 'claude' ? ' by Claude' : ''));
+  if (cmKind(c) !== 'note') el('span', { class: 'chip k-' + cmKind(c) }, tags, CM_KINDS[cmKind(c)]);
+  if (cmPrio(c) !== 'normal') el('span', { class: 'chip p-' + cmPrio(c) }, tags, CM_PRIOS[cmPrio(c)] + ' priority');
+  if (!res && c.waitingFor === 'you') el('span', { class: 'chip wait-you' }, tags, 'Waiting for you');
+  else if (!res && c.waitingFor === 'claude') el('span', { class: 'chip wait-claude' }, tags, 'Waiting for Claude');
+  if (c.unsaved) el('span', { class: 'chip', title: 'The sheet had unsaved edits when the comment was written' }, tags, 'On unsaved edits');
+  if (!tags.childNodes.length) tags.remove();
+  if (S.cm.editing === c.id) editBox(card, c, 'edit');
+  else richText(card, c.text, MAX_COMMENT_CHARS);
+  const replies = Array.isArray(c.replies) ? c.replies.filter(r => r && typeof r.text === 'string').slice(0, MAX_REPLIES_SHOWN) : [];
+  for (const r of replies) {
+    const rb = el('div', { class: 'reply' + (r.by === 'claude' ? ' claude' : '') }, card);
+    el('div', { class: 'hint' }, rb, (r.by === 'claude' ? 'Claude' : 'You') + (timeText(r.at) ? ' · ' + timeText(r.at) : ''));
+    richText(rb, r.text, MAX_COMMENT_CHARS);
+  }
+  if (S.cm.replying === c.id) editBox(card, c, 'reply');
+  const acts = el('div', { class: 'btns' }, card);
+  const can = S.canWrite && S.mode === 'db';
+  if (can) {
+    el('button', { 'data-act': 'reply' }, acts, 'Reply').onclick = () => { S.cm.replying = c.id; S.cm.editing = null; renderComments(); focusBox(c.id); };
+    if (mine) el('button', { 'data-act': 'edit' }, acts, 'Edit').onclick = () => { S.cm.editing = c.id; S.cm.replying = null; renderComments(); focusBox(c.id); };
+    el('button', { 'data-act': res ? 'reopen' : 'resolve' }, acts, res ? 'Reopen' : 'Resolve').onclick = () =>
+      updateComment(c.id, res ? { status: 'open', waitingFor: 'claude', resolvedBy: null, resolvedAt: null } : { status: 'resolved', resolvedBy: 'you', resolvedAt: nowIso(), waitingFor: null });
+  }
+  el('button', { 'data-act': 'copy', title: 'Copy the reference for the chat' }, acts, 'Copy #' + c.n).onclick = () => copyText('#' + c.n);
+  if (can) el('button', { 'data-act': 'delete', class: 'danger' }, acts, 'Delete').onclick = () =>
+    confirmBox('Delete comment #' + c.n + '?', 'This deletes the comment and its replies. You cannot undo this.', 'Delete', async () => {
+      try { await busy(() => withRetry(() => S.db.doc('comments/' + c.id).delete())); } catch (e) { reportErr(e); }
+    }, true);
+}
+const focusBox = id => { const t = $('#clist').querySelector('textarea[data-for="' + CSS.escape(id) + '"]'); if (t) t.focus(); };
+function editBox(card, c, kind){
+  const box = el('div', { class: 'cedit' }, card);
+  let ks = null, ps = null;
+  if (kind === 'edit') ({ ks, ps } = kindSelects(box, cmKind(c), cmPrio(c)));
+  const ta = el('textarea', { 'data-for': c.id, 'data-kind': kind, 'aria-label': kind === 'edit' ? 'Edit comment' : 'Reply', placeholder: 'Ctrl+Enter saves' }, box);
+  if (kind === 'edit') ta.value = c.text;
+  const r = el('div', { class: 'btns' }, box);
+  el('button', null, r, 'Cancel').onclick = () => { S.cm.replying = S.cm.editing = null; renderComments(); };
+  const save = async () => {
+    const text = ta.value.trim();
+    if (!text) { ta.focus(); return; }
+    if (text.length > MAX_COMMENT_CHARS) { toast('The text is too long (limit 20,000 characters).', 'err'); return; }
+    const now = nowIso();
+    const ok = kind === 'edit'
+      ? await updateComment(c.id, { text, edited: now, kind: ownKey(CM_KINDS, ks.value) ? ks.value : cmKind(c), priority: ownKey(CM_PRIOS, ps.value) ? ps.value : cmPrio(c) })
+      : await replyComment(c.id, { by: 'you', text, at: now });
+    if (ok) { S.cm.replying = S.cm.editing = null; ta.value = ''; renderComments(); }
+  };
+  el('button', { class: 'primary', 'data-act': kind === 'edit' ? 'saveEdit' : 'saveReply' }, r, kind === 'edit' ? 'Save' : 'Reply').onclick = save;
+  ta.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } };
+}
+function kindSelects(parent, k, p){
+  const row = el('div', { class: 'btns' }, parent);
+  const ks = el('select', { 'data-ks': 'kind', 'aria-label': 'Kind' }, row);
+  for (const [v, l] of Object.entries(CM_KINDS)) el('option', { value: v, selected: v === k }, ks, l);
+  const ps = el('select', { 'data-ks': 'prio', 'aria-label': 'Priority' }, row);
+  for (const [v, l] of Object.entries(CM_PRIOS)) el('option', { value: v, selected: v === p }, ps, l + ' priority');
+  return { ks, ps };
+}
+// Read the comment just before the write, so a reply of Claude that came in meanwhile is kept.
+// A reply opens a resolved comment again, because Claude reads only open comments.
+async function replyComment(id, reply){
+  try {
+    await busy(async () => {
+      const s = await withRetry(() => S.db.doc('comments/' + id).get());
+      if (!s.exists) throw { code: 'not_found' };
+      const v = s.data() || {};
+      const replies = [...(Array.isArray(v.replies) ? v.replies : []), reply];
+      await withRetry(() => S.db.doc('comments/' + id).update({ replies, waitingFor: 'claude', status: 'open', resolvedBy: null, resolvedAt: null }));
+    });
+    return true;
+  } catch (e) { reportErr(e); return false; }
+}
+async function updateComment(id, data){
+  try { await busy(() => withRetry(() => S.db.doc('comments/' + id).update(data))); return true; }
+  catch (e) { reportErr(e); return false; }
+}
+function jumpToComment(c){
+  if (!S.work.sheets[c.sheet]) { toast('The sheet of this comment does not exist any more.'); return; }
+  if (S.cur !== c.sheet) { S.path = [{ sid: c.sheet }]; openSheet(c.sheet, false); }
+  const a = anchorOf(c);
+  S.sel = new Set(a.key ? [a.key] : []);
+  if (a.x !== undefined) { const r = cv.getBoundingClientRect(); S.view.x = r.width / 2 - a.x * S.view.z * G; S.view.y = r.height / 2 - a.y * S.view.z * G; applyView(); }
+  flashComment(c.id);
+  render();
+  if (a.outdated) toast('Comment #' + c.n + ' is outdated: ' + a.outdated + '.');
+}
+function flashComment(id){
+  S.cm.flash = id;
+  setTimeout(() => { if (S.cm.flash === id) { S.cm.flash = null; renderItems(); if (!$('#cpanel').hidden) renderComments(); } }, FLASH_MS);
+}
+function showComment(id){
+  const c = (S.comments || []).find(x => x.id === id); if (!c) return;
+  if (c.status === 'resolved' && S.cm.filter === 'open') S.cm.filter = 'all';
+  if (S.cm.kind !== 'all') S.cm.kind = 'all';
+  flashComment(id); toggleComments(true);
+  const card = $('#clist').querySelector('.ccard[data-id="' + CSS.escape(id) + '"]');
+  if (card) card.scrollIntoView({ block: 'nearest' });
+}
+// Anchor for a click with the comment tool: the part, the named net, or the grid point.
+function anchorAt(k, p){
+  const s = sheet();
+  if (k) {
+    const lists = { p: s.parts, l: s.labels, o: s.ports, w: s.wires };
+    const [t, i] = k.split(':'), o = ownKey(lists, t) && Array.isArray(lists[t]) ? lists[t][+i] : null;
+    if (t === 'p' && o && C.validRef(o.ref)) return { kind: 'part', ref: o.ref };
+    if ((t === 'l' || t === 'o') && o && C.validNet(o.name) && !C.isGroundName(o.name)) return { kind: 'net', net: o.name };
+    if (t === 'w' && o) {
+      const n = C.netAt(S.work, S.cur, o.a[0], o.a[1]);
+      const named = n && n !== '0' && [...(s.labels || []), ...(s.ports || [])].some(x => x && typeof x.name === 'string' && x.name.toUpperCase() === n);
+      if (named) return { kind: 'net', net: n };
+    }
+  }
+  return { kind: 'point', x: p[0], y: p[1] };
+}
+function commentsAvailable(){
+  if (S.mode === 'offline') { toast('The connection to the project data is lost. Reload the page.', 'err'); return false; }
+  if (S.mode !== 'db') { toast('Comments need the project database. It is not available in browser-only mode.', 'err'); return false; }
+  if (!S.cm.loaded) { toast('The comments are not loaded yet. Try again in a moment.', 'err'); return false; }
+  if (!S.canWrite) { toast('Only the owner of the project can write comments.', 'err'); return false; }
+  return true;
+}
+function openComposer(anchor){
+  if (!commentsAvailable() || !S.cur) return;
+  if (!validAnchor(anchor)) { toast('You cannot put a comment here. Points must be within ±10000 grid units.', 'err'); return; }
+  const sid = S.cur;
+  modal('Comment on ' + anchorText(sid, anchor), (b, close) => {
+    const ta = el('textarea', { id: 'cboxIn', 'aria-label': 'Comment', placeholder: 'What should Claude look at? Ctrl+Enter saves.', style: 'min-height:110px;font:inherit' }, b);
+    const { ks, ps } = kindSelects(b, 'note', 'normal');
+    ks.id = 'cboxKind'; ps.id = 'cboxPrio';
+    const r = el('div', { class: 'btns' }, b);
+    const save = async () => {
+      const text = ta.value.trim();
+      if (!text) { ta.focus(); return; }
+      if (text.length > MAX_COMMENT_CHARS) { toast('The comment is too long (limit 20,000 characters).', 'err'); return; }
+      const id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      let n = 0;
+      const rec = { n, sheet: sid, anchor, text, at: nowIso(), by: 'you', status: 'open', replies: [], unsaved: isDirty('sheets/' + sid),
+        kind: ownKey(CM_KINDS, ks.value) ? ks.value : 'note', priority: ownKey(CM_PRIOS, ps.value) ? ps.value : 'normal', waitingFor: 'claude' };
+      try {
+        await busy(async () => {
+          // meta/comments keeps the highest number given, so the number of a deleted comment is not given again.
+          const cs = await withRetry(() => S.db.doc(CM_COUNTER).get());
+          const last = cs.exists && Number.isInteger((cs.data() || {}).lastN) ? cs.data().lastN : 0;
+          n = rec.n = Math.max(last, S.cm.maxN || 0) + 1;
+          await withRetry(() => S.db.doc('comments/' + id).set(rec));
+          await withRetry(() => S.db.doc(CM_COUNTER).set({ lastN: n, at: rec.at, by: 'you' }));
+        });
+        close(); setTool('select');
+        toast('Comment #' + n + ' added. Mention #' + n + ' to Claude in the chat.');
+      } catch (e) { reportErr(e); }
+    };
+    el('button', { class: 'primary', id: 'cboxSave' }, r, 'Comment').onclick = save;
+    el('button', null, r, 'Cancel').onclick = close;
+    ta.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } };
+  });
+}
+
 /* ---------- top bar ---------- */
 $('#title').onchange = e => { if (!S.work.project) return; S.work.project.title = e.target.value.trim().slice(0, 80); changed(); };
 $('#btnSave').onclick = save;
@@ -1915,6 +3071,14 @@ $('#btnRedo').onclick = () => undoRedo(true);
 $('#btnModels').onclick = modelsDialog;
 $('#btnAna').onclick = analysisDialog;
 $('#btnExport').onclick = exportDialog;
+$('#btnActivity').onclick = activityDialog;
+$('#btnComments').onclick = () => toggleComments();
+$('#btnCmClose').onclick = () => toggleComments(false);
+for (const b of document.querySelectorAll('#cpanel .cfilter button')) b.onclick = () => { S.cm.filter = b.dataset.f; renderComments(); };
+$('#cKind').onchange = e => { S.cm.kind = e.target.value; renderComments(); };
+$('#cSort').onchange = e => { S.cm.sort = e.target.value; renderComments(); };
+$('#btnCompare').onclick = conflictCompare;
+$('#btnRestoreSheet').onclick = restoreDeletedDialog;
 $('#btnNewSheet').onclick = () => newSheet();
 $('#btnCopyNet').onclick = () => copyText($('#netText').textContent);
 $('#btnSide').onclick = () => document.body.classList.toggle('side');
@@ -1926,7 +3090,7 @@ mq.addEventListener ? mq.addEventListener('change', narrow) : null; narrow();
 window.addEventListener('beforeunload', e => { if (dirtyKeys().length && S.mode === 'db') { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('resize', () => applyView());
 // For tests and for Claude in a browser: read-only access to the state.
-window.miniSpice = { version: VERSION, state: () => clone({ mode: S.mode, base: S.base, work: S.work, cur: S.cur, dirty: dirtyKeys(), conflicts: [...S.conflicts.keys()], sel: [...S.sel], path: S.path }),
+window.miniSpice = { version: VERSION, state: () => clone({ mode: S.mode, base: S.base, work: S.work, cur: S.cur, dirty: dirtyKeys(), conflicts: [...S.conflicts.keys()], sel: [...S.sel], path: S.path, view: S.view }),
   netlist: () => C.makeNetlist(S.work),
   setView: (x, y, z) => { S.view = { x, y, z }; applyView(); },
   toScreen: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + S.view.x + x * S.view.z * G, r.top + S.view.y + y * S.view.z * G]; } };

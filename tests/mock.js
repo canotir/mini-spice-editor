@@ -17,7 +17,7 @@
   window.__notify = notify;
   window.__writes = [];
   const docRef = path => ({ id: path.split('/').pop(), path,
-    get: async () => snapDoc(path),
+    get: async () => { if (window.__slowGet) await new Promise(r => setTimeout(r, window.__slowGet)); return snapDoc(path); },
     set: async d => { if (window.__failWrite && window.__failWrite(path)) throw { code: 'permission_denied' }; store.set(path, clone(d)); window.__writes.push(path); notify(); },
     update: async d => { if (!store.has(path)) throw { code: 'invalid_argument' }; store.set(path, { ...store.get(path), ...clone(d) }); notify(); },
     delete: async () => { store.delete(path); notify(); },

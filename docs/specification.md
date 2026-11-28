@@ -1,6 +1,6 @@
 # mini-spice: specification
 
-Version: 0.1.0 (not released yet). Date: 2026-11-27.
+Version: 0.1.0. Date: 2026-11-28.
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 

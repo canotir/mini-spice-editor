@@ -9,7 +9,7 @@ You can use mini-spice in two modes:
 - **Claude artifact mode.** Publish the page as an artifact on claude.ai with a project database. Then you and Claude work on the same circuit: Claude reads the netlist, changes sheets, and replies to your comments. Refer to [Installation](#installation).
 - **Browser-only mode.** Open `artifact/index.html` in a browser. The circuit stays in the storage of your browser, and Claude cannot read it.
 
-Status: version 0.1.0, not released yet (milestones M1 to M3). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
+Status: version 0.1.0 (milestones M1 to M3). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
 
 ## Screenshots
 

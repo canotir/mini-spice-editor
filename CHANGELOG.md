@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-## 0.1.0 (not released yet)
+## 0.1.0 – 2026-11-28
 
 The first version. It contains the milestones M1 to M3 of the specification (`docs/specification.md`), the skill and the integration doc.
 

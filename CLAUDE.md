@@ -21,7 +21,7 @@ None.
 ## Commands
 - Run: open `artifact/index.html` in a browser (browser-only mode, no database).
 - Netlist tests: `python3 tests/test_netlist.py` (needs Node.js).
-- Browser tests: `python3 tests/test_page.py`, `python3 tests/test_m2.py` and `python3 tests/test_m3.py` (need Playwright for Python and Chrome).
+- Browser tests: `python3 tests/test_page.py`, `python3 tests/test_m2.py`, `python3 tests/test_m3.py` and `python3 tests/test_move.py` (need Playwright for Python and Chrome).
 - Package checks: `python3 tests/test_package.py`.
 - Screenshots: `python3 tests/make_screenshots.py`.
 - Netlist of a state file: `python3 claude/netlist.py STATE.json`.
@@ -54,6 +54,7 @@ The version number is in these locations. Change all of them for each release.
 | `claude/integration.md` | Line `Version: …` | `Version: 0.1.0` |
 | `CHANGELOG.md` | New heading at the top | `## 0.1.0 – 2026-11-27` |
 | `README.md` | Line `Status: version …` | `version 0.1.0` |
+| `docs/specification.md` | Line `Version: …` and the version in the manifest example and the meta tag text (section 2) | `Version: 0.1.0` |
 
 On a development branch, the meta tag and `jelk.json` can have the suffix `-dev` (for example `0.2.0-dev`). For a release, remove the suffix before you merge into `main`. The skill uses only release tags, so it never installs a branch.
 
@@ -61,7 +62,7 @@ Procedure:
 
 1. Change the version in all locations in the table.
 2. Make sure that the commands in `skill/SKILL.md` and in `README.md` agree.
-3. To find old version numbers, run `grep -rn "0\.1\.0" README.md jelk.json claude skill artifact` (use the old version).
+3. To find old version numbers, run `grep -rn "0\.1\.0" README.md jelk.json claude skill artifact docs` (use the old version).
 4. Run all tests. Commit. Get approval, then push.
 5. The owner creates the release and the tag on GitHub, with the target `main`. The tag must point to the commit that contains the new version numbers. The git proxy of Claude sessions blocks tag pushes.
 

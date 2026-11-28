@@ -50,7 +50,7 @@ If the user gives no subcommand, ask which one the user wants. Use a question wi
 
 ### 2.2 Check the skill version
 
-Do this step after 2.1, in each subcommand.
+Do this step after 2.1, in each subcommand except `update-skill`.
 
 1. Read `skill/SKILL.md` in the clone. Find the line `Skill version: X.Y.Z`.
 2. Compare it with the skill version of this file (at the top).
@@ -81,6 +81,7 @@ Use a question with selectable options if the chat has one. These questions have
 
 1. Read `meta/project`, all `sheets/*`, all `models/*` and `netlist/main` of the artifact, with their versions. Use all pages of each list.
 2. Read the newest changesets (`changesets/*`, sorted by `at`, newest first).
+3. Read all comments (`comments/*`). Use all pages of the list.
 
 ## 3 `/mini-spice update-skill`
 
@@ -142,7 +143,7 @@ Use a question with selectable options if the chat has one. These questions have
 
 1. Do 2.1 and 2.2. If the user does not want to clone the release, skip them and do not show the newest version.
 2. Do 2.3.
-3. Show the table. Add a column "update available" (yes or no).
+3. Show the table. Add a column "update available" (yes or no). If you skipped 2.1, do not add this column.
 4. Change nothing.
 
 ## 8 `/mini-spice netlist`

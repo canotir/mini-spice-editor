@@ -73,7 +73,7 @@ Other jelk commands for mini-spice:
 
 ### Manual installation
 
-Use a release tag (`vX.Y.Z`), not a branch. The releases are on the [tags page](https://github.com/canotir/mini-spice-editor/tags).
+Use a release tag (`vX.Y.Z`), not a branch. The releases are on the [tags page](https://github.com/canotir/mini-spice-editor/tags). If the page shows no tag, no release exists yet.
 
 **Way 1: install the skill, then let it publish the page.**
 
@@ -132,7 +132,7 @@ If the database is not available, the page starts in browser-only mode. The stat
 - **History** in the sheet list shows the last 5 revisions of a sheet. You can compare or restore a revision. **Restore** brings back a deleted sheet.
 - If the conflict bar appears, select **Compare** to see your edits and the other revision.
 - **Comments** shows the comments for Claude. A marker on the sheet shows each open comment. Write a comment with `K` or with **Comment** in the inspector, then refer to it as `#n` in the chat. Claude replies in the comment. The filters show open, resolved and "waiting for you" comments.
-- When you move, turn or mirror a part, its wires, labels and grounds stay connected.
+- When you move, turn or mirror a part, its wires, labels and grounds stay connected. If the page must add wires for this, it routes them around other parts. If it finds no path, it tells you, and `Ctrl+Z` undoes the edit.
 
 ## Netlist for Claude
 
@@ -151,10 +151,11 @@ python3 tests/test_netlist.py   # page core (Node.js) and netlist.py against the
 python3 tests/test_page.py      # browser tests with a mock database (Playwright, Chrome)
 python3 tests/test_m2.py        # browser tests for changesets, history and restore
 python3 tests/test_m3.py        # browser tests for comments
+python3 tests/test_move.py      # browser tests for move, turn and mirror
 python3 tests/test_package.py   # manifest, versions and skill file
 ```
 
-Last run (2026-11-27, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 65 of 65 checks in `test_page.py`, 58 of 58 checks in `test_m2.py`, 48 of 48 checks in `test_m3.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input. The real claude.ai database was tested only in one demo artifact (sync, netlist write and comments).
+Last run (2026-11-28, UTC): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 65 of 65 checks in `test_page.py`, 58 of 58 checks in `test_m2.py`, 54 of 54 checks in `test_m3.py`, 84 of 84 checks in `test_move.py` and 19 of 19 checks in `test_package.py` passed. Not tested: ngspice, LTspice, touch input. The real claude.ai database was tested only in one demo artifact (sync, netlist write and comments).
 
 ## Skill for Claude
 

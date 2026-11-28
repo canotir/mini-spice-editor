@@ -39,7 +39,7 @@ def main():
     check('every path in the manifest exists', not missing, missing)
     check('entry is listed in files', art['entry'] in art['files'])
     check('capabilities as in the spec', art.get('capabilities') == CAPABILITIES, art.get('capabilities'))
-    check('no connectors, no automations', art.get('connectors') == [] and man['parts'].get('automations') == [])
+    check('no connectors, only the parts artifact and skill', art.get('connectors') == [] and sorted(man['parts']) == ['artifact', 'skill'])
 
     page = read(art['entry'])
     head = page.split('\n')[:META_TAG_MAX_LINE]

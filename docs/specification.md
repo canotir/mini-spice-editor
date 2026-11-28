@@ -66,8 +66,7 @@ Manifest:
       "claudeDocs": ["claude/integration.md", "claude/netlist.py"],
       "dataNotes": "claude/data-notes.md"
     },
-    "skill": {"name": "mini-spice", "path": "skill/SKILL.md"},
-    "automations": []
+    "skill": {"name": "mini-spice", "path": "skill/SKILL.md"}
   }
 }
 ```

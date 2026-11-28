@@ -66,7 +66,6 @@ Other jelk commands for mini-spice:
 |---|---|
 | `/jelk update mini-spice` | Update your mini-spice artifacts and the skill. Your circuits stay. |
 | `/jelk list` | Show the installed packages, their versions and the available updates |
-| `/jelk open <artifact>` | Load the rules for Claude and continue the work in one artifact |
 
 > [!NOTE]
 > jelk is in development. mini-spice is not in the jelk registry yet. Until then, use the manual installation.

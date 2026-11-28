@@ -9,7 +9,7 @@ mini-spice is a jelk package: a schematic editor in one HTML file, plus a skill.
 - `artifact/index.html`: the full page (HTML, CSS and JavaScript). The block `<script id="ms-core">` holds the netlist algorithm.
 - `claude/netlist.py`: the reference netlister (Python standard library only).
 - `claude/integration.md`: data model and procedures for Claude in a project. `claude/data-notes.md`: changes of the data format.
-- `skill/SKILL.md`: the Claude skill `/mini-spice` that creates, updates, opens and lists mini-spice artifacts.
+- `skill/SKILL.md`: the Claude skill `/mini-spice` that creates, opens and lists mini-spice artifacts and makes their netlist. jelk installs and updates the page and the skill as one package. The skill never updates an artifact or itself.
 - `jelk.json`: the package manifest for jelk.
 - `tests/`: netlist fixtures, browser tests, database mock, screenshot script.
 - `docs/specification.md`: the specification. Code comments such as "spec section 5" refer to it.

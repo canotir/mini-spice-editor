@@ -24,7 +24,7 @@ The first version. It contains the milestones M1 to M3 of the specification (`do
 - Undo of a changeset. The page reads all records first and checks the names of the result. Then it writes the old revisions back as new revisions, marked `changeset: "undo:<cid>"`. It skips records that changed later. The state becomes "undone" only if a record was undone and no write failed. Undo messages go to `undoNotes`.
 - History dialog for each sheet: the last 5 revisions, compare with the current sheet, restore as an unsaved edit. Restore of a deleted sheet from the history.
 - Comments on parts, named nets and points (M3): markers on the sheet, a comments panel with filters and sort, replies, edit, resolve, reopen, delete, "waiting for you" and "waiting for Claude". Changesets can name the comments that Claude worked on. Comment numbers are never given two times (record `meta/comments`).
-- Skill `/mini-spice` (`skill/SKILL.md`) with the commands new, update, open, list, netlist and update-skill.
+- Skill `/mini-spice` (`skill/SKILL.md`), a part of the jelk package. It has `new`, `open`, `list` and `netlist`. `new` publishes the page of the skill's own version with the version label `jelk:mini-spice@X.Y.Z`. Updates go only through jelk: `/mini-spice update` and `/mini-spice update-skill` only tell the user to use `/jelk update mini-spice` with the commands new, update, open, list, netlist and update-skill.
 - `claude/integration.md`: the rules for Claude in a mini-spice project.
 - Screenshots in the README, made by `tests/make_screenshots.py`.
 - Tests: netlist fixtures (page and Python), `tests/test_page.py` (65 checks), `tests/test_m2.py` (58 checks), `tests/test_m3.py` (54 checks), `tests/test_move.py` (84 checks), `tests/test_package.py` (19 checks).

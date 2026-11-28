@@ -103,7 +103,7 @@ If your chat cannot show a skill card, download `skill/SKILL.md` from the releas
 
 2. Open the artifact. Select **Load the sample circuit** or **Start an empty project**.
 
-**Manual update:** type `/mini-spice update` (way 1). Without the skill, ask Claude to publish `artifact/index.html` of the new tag to your existing artifact. The database and your circuits stay. Read `CHANGELOG.md` and `claude/data-notes.md` of the new release first.
+**Updates:** use only jelk: `/jelk update mini-spice`. The skill does not update. Without jelk, install the new release again as above. To keep an existing artifact and its circuits, ask Claude to publish `artifact/index.html` of the new tag to that artifact. Read `CHANGELOG.md` and `claude/data-notes.md` of the new release first. jelk then asks about this artifact one time, because it has no jelk version label.
 
 If the database is not available, the page starts in browser-only mode. The status bar then shows "Browser storage only". In this mode the circuit stays only in your browser, and Claude cannot read it.
 
@@ -159,16 +159,16 @@ Last run (2026-11-28, UTC): all netlist tests passed (10 fixtures and 61 value v
 
 ## Skill for Claude
 
-`skill/SKILL.md` is the skill `/mini-spice`. It works like `/mini-code`:
+`skill/SKILL.md` is the skill `/mini-spice`. It is a part of the jelk package: jelk installs and updates the page and the skill together. The skill never updates an artifact or itself.
 
 | Command | Function |
 |---|---|
-| `/mini-spice new` | Publish a new mini-spice artifact from a release, with its database |
-| `/mini-spice update` | Update your mini-spice artifacts to a newer release |
+| `/mini-spice new` | Publish a new mini-spice artifact with its database. The skill uses the page of its own version. |
 | `/mini-spice open` | Show the status of one project and continue the work |
-| `/mini-spice list` | List your mini-spice artifacts and their versions |
+| `/mini-spice list` | List your mini-spice artifacts, their versions and the comparison with the skill (older, same or newer). Changes nothing. |
 | `/mini-spice netlist` | Make the netlist with `claude/netlist.py` and write it if it is out of date |
-| `/mini-spice update-skill` | Update the skill from a newer release |
+| `/mini-spice` | Ask which of the commands above you want |
+| `/jelk update mini-spice` | Update the skill and your mini-spice artifacts to a newer release. Your circuits stay. |
 
 To install the skill, see [Installation](#installation). The skill uses only release tags (`vX.Y.Z`). `claude/integration.md` tells Claude how to read and change a project.
 

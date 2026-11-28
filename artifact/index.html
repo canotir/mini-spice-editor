@@ -853,7 +853,7 @@ const S = {
   work: { project: null, sheets: {}, models: {} },    // working copies
   conflicts: new Map(), netRec: null, loaded: { project: false, sheets: false, models: false }, started: false,
   changesets: [], activityOpen: null, hl: null, seenCsMem: '',
-  comments: [], cm: { filter: 'open', kind: 'all', sort: 'pos', replying: null, editing: null, flash: null, loaded: false },
+  comments: [], cm: { filter: 'open', kind: 'all', sort: 'pos', replying: null, editing: null, flash: null, loaded: false, maxN: 0 },
   cur: null, path: [], tool: 'select', ghost: { rot: 0, mirror: false, sheet: null }, sel: new Set(), lit: null,
   view: { x: 80, y: 60, z: 2.2 }, undo: {}, redo: {}, wire: null, drag: null, busy: 0, pointer: null,
 };
@@ -1754,7 +1754,8 @@ cv.addEventListener('pointerdown', e => {
   if (e.button === 1 || e.button === 2) { panning = { x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y }; return; }
   if (e.button !== 0 || !sheet()) return;
   const mk = e.target.closest && e.target.closest('[data-cmk]');
-  if (mk) { showComment(mk.getAttribute('data-cmk')); return; }
+  // Other tools must reach the grid point under a marker.
+  if (mk && S.tool === 'select') { showComment(mk.getAttribute('data-cmk')); return; }
   if (S.tool === 'comment') { openComposer(anchorAt(hitKey(e), p)); return; }
   const t = performance.now();
   const dbl = !!lastDown && t - lastDown.t < 450 && Math.abs(e.clientX - lastDown.x) < 5 && Math.abs(e.clientY - lastDown.y) < 5;
@@ -2164,7 +2165,7 @@ function subscribe(){
   }, lost);
   col('sheets'); col('models');
   db.collection('changesets').onSnapshot(applyChangesets, () => {});
-  db.collection('comments').onSnapshot(applyComments, () => {});
+  db.collection('comments').onSnapshot(applyComments, err => { S.cm.loaded = false; toast('Cannot read the comments (' + (err && err.code) + '). Reload the page.', 'err'); });
   db.doc('netlist/main').onSnapshot(s => { S.netRec = s.exists ? (s.data() || null) : null; renderStatus(); scheduleNetCheck(); }, () => {});
 }
 function persistLocal(saved){
@@ -2287,14 +2288,14 @@ const textOf = (v, max) => typeof v === 'string' ? v.slice(0, max || MAX_TEXT_CH
 const listOf = v => Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 50) : [];
 function timeText(at){ const m = typeof at === 'string' && /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(at); return m ? m[1] + ' ' + m[2] + ' UTC' : ''; }
 // Summary text: **bold** and `code` only. All text goes in with textContent.
-function richText(parent, text){
+function richText(parent, text, max){
   const box = el('div', { class: 'ctext' }, parent);
-  for (const para of textOf(text).split(/\n{2,}/)) {
+  for (const para of textOf(text, max).split(/\n{2,}/)) {
     const p = el('p', null, box);
     for (const part of para.split(/(\*\*[^*\n]{1,200}\*\*|`[^`\n]{1,200}`)/)) {
       if (!part) continue;
-      if (/^\*\*.*\*\*$/.test(part)) el('b', null, p, part.slice(2, -2));
-      else if (/^`.*`$/.test(part)) el('code', null, p, part.slice(1, -1));
+      if (/^\*\*[^*\n]{1,200}\*\*$/.test(part)) el('b', null, p, part.slice(2, -2));
+      else if (/^`[^`\n]{1,200}`$/.test(part)) el('code', null, p, part.slice(1, -1));
       else p.appendChild(document.createTextNode(part));
     }
   }
@@ -2759,7 +2760,7 @@ const CM_KINDS = { note: 'Note', question: 'Question', bug: 'Bug', todo: 'To-do'
 const CM_PRIOS = { high: 'High', normal: 'Normal', low: 'Low' };
 const CM_PRIO_RANK = { high: 0, normal: 1, low: 2 };
 const MAX_COMMENT_CHARS = 20000, MAX_COMMENTS_SHOWN = 1000, MAX_REPLIES_SHOWN = 200, FLASH_MS = 1600;
-const RE_COMMENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const RE_COMMENT_ID = /^[A-Za-z0-9_-]{1,64}$/, CM_COUNTER = 'meta/comments';
 const ownKey = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 const cmKind = c => ownKey(CM_KINDS, c.kind) ? c.kind : 'note';
 const cmPrio = c => ownKey(CM_PRIOS, c.priority) ? c.priority : 'normal';
@@ -2774,14 +2775,18 @@ function validAnchor(a){
 // The page uses only records with a number, a sheet ID, a correct anchor and a text. Others are ignored.
 function applyComments(snap){
   const list = [];
+  let maxN = 0;
   for (const d of snap.docs) {
     const v = d.data();
+    // Count the numbers of all records, also of records that the page ignores, so a new number is never used two times.
+    if (v && Number.isInteger(v.n) && v.n > maxN) maxN = v.n;
+    if (list.length >= MAX_COMMENTS_SHOWN) continue;
     if (!RE_COMMENT_ID.test(d.id) || !v || typeof v !== 'object' || !Number.isInteger(v.n) || v.n < 1) continue;
     if (typeof v.sheet !== 'string' || !/^s_[a-z0-9_]{1,32}$/.test(v.sheet) || !validAnchor(v.anchor) || typeof v.text !== 'string') continue;
     list.push({ ...v, id: d.id });
-    if (list.length >= MAX_COMMENTS_SHOWN) break;
   }
   S.comments = list;
+  S.cm.maxN = maxN;
   S.cm.loaded = true;
   renderCommentButton(); renderItems(); scheduleComments();
 }
@@ -2862,7 +2867,7 @@ function renderComments(){
   const drafts = [...box.querySelectorAll('textarea[data-for]')].map(t => ({ id: t.dataset.for, kind: t.dataset.kind, v: t.value, f: document.activeElement === t }));
   const top = box.scrollTop;
   box.textContent = '';
-  if (S.mode !== 'db') { el('p', { class: 'hint' }, box, S.mode === 'init' ? 'Connecting…' : 'Comments need the project database. It is not available in browser-only mode.'); return; }
+  if (S.mode !== 'db') { el('p', { class: 'hint' }, box, S.mode === 'init' ? 'Connecting…' : S.mode === 'offline' ? 'The connection to the project data is lost. Reload the page to see the comments.' : 'Comments need the project database. It is not available in browser-only mode.'); return; }
   const shown = all.filter(c => (S.cm.filter === 'all' || (S.cm.filter === 'open') === (c.status !== 'resolved'))
     && (S.cm.kind === 'all' || (S.cm.kind === 'you' ? c.status !== 'resolved' && c.waitingFor === 'you' : cmKind(c) === S.cm.kind)));
   if (!shown.length) {
@@ -2907,12 +2912,12 @@ function drawCard(box, c){
   if (c.unsaved) el('span', { class: 'chip', title: 'The sheet had unsaved edits when the comment was written' }, tags, 'On unsaved edits');
   if (!tags.childNodes.length) tags.remove();
   if (S.cm.editing === c.id) editBox(card, c, 'edit');
-  else richText(card, c.text.slice(0, MAX_COMMENT_CHARS));
+  else richText(card, c.text, MAX_COMMENT_CHARS);
   const replies = Array.isArray(c.replies) ? c.replies.filter(r => r && typeof r.text === 'string').slice(0, MAX_REPLIES_SHOWN) : [];
   for (const r of replies) {
     const rb = el('div', { class: 'reply' + (r.by === 'claude' ? ' claude' : '') }, card);
     el('div', { class: 'hint' }, rb, (r.by === 'claude' ? 'Claude' : 'You') + (timeText(r.at) ? ' · ' + timeText(r.at) : ''));
-    richText(rb, r.text.slice(0, MAX_COMMENT_CHARS));
+    richText(rb, r.text, MAX_COMMENT_CHARS);
   }
   if (S.cm.replying === c.id) editBox(card, c, 'reply');
   const acts = el('div', { class: 'btns' }, card);
@@ -2945,7 +2950,7 @@ function editBox(card, c, kind){
     const now = nowIso();
     const ok = kind === 'edit'
       ? await updateComment(c.id, { text, edited: now, kind: ownKey(CM_KINDS, ks.value) ? ks.value : cmKind(c), priority: ownKey(CM_PRIOS, ps.value) ? ps.value : cmPrio(c) })
-      : await updateComment(c.id, { replies: [...(Array.isArray(c.replies) ? c.replies : []), { by: 'you', text, at: now }], waitingFor: 'claude' });
+      : await replyComment(c.id, { by: 'you', text, at: now });
     if (ok) { S.cm.replying = S.cm.editing = null; ta.value = ''; renderComments(); }
   };
   el('button', { class: 'primary', 'data-act': kind === 'edit' ? 'saveEdit' : 'saveReply' }, r, kind === 'edit' ? 'Save' : 'Reply').onclick = save;
@@ -2958,6 +2963,20 @@ function kindSelects(parent, k, p){
   const ps = el('select', { 'data-ks': 'prio', 'aria-label': 'Priority' }, row);
   for (const [v, l] of Object.entries(CM_PRIOS)) el('option', { value: v, selected: v === p }, ps, l + ' priority');
   return { ks, ps };
+}
+// Read the comment just before the write, so a reply of Claude that came in meanwhile is kept.
+// A reply opens a resolved comment again, because Claude reads only open comments.
+async function replyComment(id, reply){
+  try {
+    await busy(async () => {
+      const s = await withRetry(() => S.db.doc('comments/' + id).get());
+      if (!s.exists) throw { code: 'not_found' };
+      const v = s.data() || {};
+      const replies = [...(Array.isArray(v.replies) ? v.replies : []), reply];
+      await withRetry(() => S.db.doc('comments/' + id).update({ replies, waitingFor: 'claude', status: 'open', resolvedBy: null, resolvedAt: null }));
+    });
+    return true;
+  } catch (e) { reportErr(e); return false; }
 }
 async function updateComment(id, data){
   try { await busy(() => withRetry(() => S.db.doc('comments/' + id).update(data))); return true; }
@@ -3002,12 +3021,15 @@ function anchorAt(k, p){
   return { kind: 'point', x: p[0], y: p[1] };
 }
 function commentsAvailable(){
+  if (S.mode === 'offline') { toast('The connection to the project data is lost. Reload the page.', 'err'); return false; }
   if (S.mode !== 'db') { toast('Comments need the project database. It is not available in browser-only mode.', 'err'); return false; }
+  if (!S.cm.loaded) { toast('The comments are not loaded yet. Try again in a moment.', 'err'); return false; }
   if (!S.canWrite) { toast('Only the owner of the project can write comments.', 'err'); return false; }
   return true;
 }
 function openComposer(anchor){
   if (!commentsAvailable() || !S.cur) return;
+  if (!validAnchor(anchor)) { toast('You cannot put a comment here. Points must be within ±10000 grid units.', 'err'); return; }
   const sid = S.cur;
   modal('Comment on ' + anchorText(sid, anchor), (b, close) => {
     const ta = el('textarea', { id: 'cboxIn', 'aria-label': 'Comment', placeholder: 'What should Claude look at? Ctrl+Enter saves.', style: 'min-height:110px;font:inherit' }, b);
@@ -3018,12 +3040,19 @@ function openComposer(anchor){
       const text = ta.value.trim();
       if (!text) { ta.focus(); return; }
       if (text.length > MAX_COMMENT_CHARS) { toast('The comment is too long (limit 20,000 characters).', 'err'); return; }
-      const n = (S.comments || []).reduce((m, c) => Math.max(m, c.n), 0) + 1;
       const id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      let n = 0;
       const rec = { n, sheet: sid, anchor, text, at: nowIso(), by: 'you', status: 'open', replies: [], unsaved: isDirty('sheets/' + sid),
         kind: ownKey(CM_KINDS, ks.value) ? ks.value : 'note', priority: ownKey(CM_PRIOS, ps.value) ? ps.value : 'normal', waitingFor: 'claude' };
       try {
-        await busy(() => withRetry(() => S.db.doc('comments/' + id).set(rec)));
+        await busy(async () => {
+          // meta/comments keeps the highest number given, so the number of a deleted comment is not given again.
+          const cs = await withRetry(() => S.db.doc(CM_COUNTER).get());
+          const last = cs.exists && Number.isInteger((cs.data() || {}).lastN) ? cs.data().lastN : 0;
+          n = rec.n = Math.max(last, S.cm.maxN || 0) + 1;
+          await withRetry(() => S.db.doc('comments/' + id).set(rec));
+          await withRetry(() => S.db.doc(CM_COUNTER).set({ lastN: n, at: rec.at, by: 'you' }));
+        });
         close(); setTool('select');
         toast('Comment #' + n + ' added. Mention #' + n + ' to Claude in the chat.');
       } catch (e) { reportErr(e); }

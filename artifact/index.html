@@ -816,7 +816,7 @@ const MSCore = (() => {
   }
 
   return { ALGO, TYPES, BUILTIN, parseValue, formatValue, normValue, parseSpec, validateModel, xform, blockShape, partPins,
-    natCmp, canonJSON, makeNetlist, sourcesOf, sameSources, netAt, safety, bom, nextRef, validSheetName, validRef, validNet, isGroundName, onSeg };
+    natCmp, canonJSON, makeNetlist, sourcesOf, sameSources, netAt, safety, bom, nextRef, validSheetName, validRef, validNet, isGroundName, onSeg, sheetNets };
 })();
 if (typeof module !== 'undefined') module.exports = MSCore;
 </script>
@@ -1491,13 +1491,208 @@ function transformConnected(s0, sel, change, delta){
   }
   return s;
 }
+/* Connection check for move, turn and mirror.
+   A terminal is a part pin, a label, a ground or a port. Two sheets have the same connections if the
+   terminals are in the same groups (nets). The page uses this to make sure that an edit keeps the circuit. */
+function terminalNets(s){
+  const isTop = !!(S.work.project && S.work.project.top === S.cur);
+  const r = C.sheetNets(s, S.work.sheets, isTop, () => {}, () => {}, '');
+  const m = new Map();
+  (s.parts || []).forEach((p, i) => { for (const q of r.pinInfo[i] || []) m.set('p' + i + '.' + q.name, r.find(q.key)); });
+  for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s[list] || []).forEach((o, i) => {
+    if (o && Number.isInteger(o.x) && Number.isInteger(o.y)) m.set(t + i, r.find(o.x + ',' + o.y));
+  });
+  // each terminal -> the first terminal of its net, so two maps can be compared
+  const first = new Map(), out = new Map();
+  for (const [k, root] of m) { if (root === undefined) continue; if (!first.has(root)) first.set(root, k); out.set(k, first.get(root)); }
+  return out;
+}
+function sameNets(a, b){
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) if (b.get(k) !== v) return false;
+  return true;
+}
+const newDiagonal = (s0, s) => (s.wires || []).some(w => w && Array.isArray(w.a) && !isOrtho(w) && !(s0.wires || []).some(v => v && Array.isArray(v.a) && sameXY(v.a, w.a) && sameXY(v.b, w.b)));
+// Find a wire path from n to q on the grid (Dijkstra, a bend costs more than a step). The path does not
+// touch other connection points, does not run on other wires, and has no corner on a wire. It can cross a
+// wire at a right angle. Returns a list of corner points from n to q, or null.
+function routeWire(s, n, q){
+  const pk = (x, y) => x + ',' + y;
+  const blocked = new Set(), onWire = new Set(), edges = new Set();
+  for (const p of s.parts || []) if (p && C.TYPES[p.type]) for (const r of C.partPins(p, S.work.sheets)) blocked.add(pk(r.x, r.y));
+  for (const list of ['labels', 'grounds', 'ports']) for (const o of s[list] || []) if (o) blocked.add(pk(o.x, o.y));
+  for (const w of s.wires || []) {
+    if (!w || !Array.isArray(w.a) || !Array.isArray(w.b)) continue;
+    blocked.add(pk(w.a[0], w.a[1])); blocked.add(pk(w.b[0], w.b[1]));
+    const dx = Math.sign(w.b[0] - w.a[0]), dy = Math.sign(w.b[1] - w.a[1]);
+    if (dx && dy) { for (let x = Math.min(w.a[0], w.b[0]); x <= Math.max(w.a[0], w.b[0]); x++) for (let y = Math.min(w.a[1], w.b[1]); y <= Math.max(w.a[1], w.b[1]); y++) if (C.onSeg(x, y, w.a, w.b)) blocked.add(pk(x, y)); continue; }
+    let [x, y] = w.a;
+    while (true) { onWire.add(pk(x, y)); if (x === w.b[0] && y === w.b[1]) break; edges.add(pk(x, y) + '>' + pk(x + dx, y + dy)); edges.add(pk(x + dx, y + dy) + '>' + pk(x, y)); x += dx; y += dy; }
+  }
+  const x0 = Math.min(n[0], q[0]) - ROUTE_MARGIN, x1 = Math.max(n[0], q[0]) + ROUTE_MARGIN, y0 = Math.min(n[1], q[1]) - ROUTE_MARGIN, y1 = Math.max(n[1], q[1]) + ROUTE_MARGIN;
+  const D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const dist = new Map(), prev = new Map(), heap = [];
+  const push = (c, st) => { heap.push([c, st]); let i = heap.length - 1; while (i) { const j = (i - 1) >> 1; if (heap[j][0] <= heap[i][0]) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
+  const goal = pk(q[0], q[1]);
+  for (let d = 0; d < 4; d++) { const st = pk(n[0], n[1]) + '|' + d; dist.set(st, 0); push(0, st); }
+  while (heap.length) {
+    const [c, st] = pop();
+    if (c > dist.get(st)) continue;
+    const [p, ds] = st.split('|'), d = +ds, [x, y] = p.split(',').map(Number);
+    if (p === goal) {
+      const path = [[x, y]]; let cur = st;
+      while (prev.has(cur)) { const pr = prev.get(cur); const [pp, pd] = pr.split('|'); const pt = pp.split(',').map(Number); if (+pd !== +cur.split('|')[1] || !prev.has(pr)) path.push(pt); cur = pr; }
+      path.reverse();
+      if (!sameXY(path[0], n)) path.unshift(n.slice());
+      return path;
+    }
+    for (let nd = 0; nd < 4; nd++) {
+      const nx = x + D[nd][0], ny = y + D[nd][1];
+      if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
+      const np = pk(nx, ny);
+      if (edges.has(p + '>' + np)) continue;                          // on another wire
+      if (np !== goal && blocked.has(np)) continue;                     // another connection point
+      const start = p === pk(n[0], n[1]);
+      if (nd !== d && !start && onWire.has(p)) continue;               // a corner on a wire connects
+      if (nd !== d && !start && blocked.has(p)) continue;
+      const nc = c + 1 + (nd !== d && !start ? ROUTE_BEND_COST : 0), ns = np + '|' + nd;
+      if (!dist.has(ns) || nc < dist.get(ns)) { dist.set(ns, nc); prev.set(ns, st); push(nc, ns); }
+    }
+  }
+  return null;
+}
+// The second way: move the selection without stretching, then add short wires (bridges) from each moved
+// point back to the place where it had a connection. flip selects the corner side of each bridge.
+function moveWithBridges(s0, sel, change, delta, flip){
+  const s = JSON.parse(JSON.stringify(s0));
+  const lists = { p: 'parts', l: 'labels', g: 'grounds', o: 'ports' };
+  const moves = [], pinMove = new Map(), movedItems = new Set();
+  const keys = [...sel].sort((a, b) => (a[0] === 'p' ? 0 : 1) - (b[0] === 'p' ? 0 : 1));   // parts first
+  for (const k of keys) {
+    const [t, si] = k.split(':'), i = +si;
+    if (!lists[t]) continue;
+    const o0 = (s0[lists[t]] || [])[i], o = (s[lists[t]] || [])[i];
+    if (!o0 || !o || (t === 'p' && !C.TYPES[o.type])) continue;
+    const before = itemPoints(s0, t, o0);
+    change(t, o);
+    if (t !== 'p' && pinMove.has(ptKey(before[0]))) { const n = pinMove.get(ptKey(before[0])); o.x = n[0]; o.y = n[1]; }
+    const after = itemPoints(s, t, o);
+    before.forEach((q, j) => { const n = after[j]; if (!n) return; moves.push([q, n]); if (t === 'p' && !pinMove.has(ptKey(q))) pinMove.set(ptKey(q), n); });
+    movedItems.add(k);
+  }
+  const wires0 = Array.isArray(s0.wires) ? s0.wires : [];
+  const okW = w => w && Array.isArray(w.a) && Array.isArray(w.b);
+  const selWire = i => sel.has('w:' + i) && !!delta;
+  // a label, ground or port alone on a moved pin goes with it
+  const touchesWire = q => wires0.some((w, i) => okW(w) && !selWire(i) && C.onSeg(q[0], q[1], w.a, w.b));
+  const fixedPinAt = new Set();
+  (s0.parts || []).forEach((q, i) => { if (!movedItems.has('p:' + i) && q && C.TYPES[q.type]) for (const r of C.partPins(q, S.work.sheets)) fixedPinAt.add(r.x + ',' + r.y); });
+  for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s[list] || []).forEach((o, i) => {
+    const k = o && o.x + ',' + o.y;
+    if (o && !sel.has(t + ':' + i) && pinMove.has(k) && !touchesWire([o.x, o.y]) && !fixedPinAt.has(k)) {
+      const n = pinMove.get(k); moves.push([[o.x, o.y], n]); o.x = n[0]; o.y = n[1]; movedItems.add(t + ':' + i);
+    }
+  });
+  // selected wires move with the drag
+  const bridges = [];
+  const fixedItemAt = new Set();
+  for (const [list, t] of [['labels', 'l'], ['grounds', 'g'], ['ports', 'o']]) (s0[list] || []).forEach((o, i) => { if (o && !movedItems.has(t + ':' + i)) fixedItemAt.add(o.x + ',' + o.y); });
+  // In route mode, a short wire that only connects a moved point (a stub) is removed, and a new path goes
+  // from its other end to the new point. Thus a pin can move to the old place of another pin.
+  const ripped = new Set();
+  if (flip === 'route') {
+    const movedAt = new Map();
+    for (const [q, n] of moves) if (!movedAt.has(ptKey(q))) movedAt.set(ptKey(q), n);
+    const allPts = [];
+    (s0.parts || []).forEach(q => { if (q && C.TYPES[q.type]) for (const r of C.partPins(q, S.work.sheets)) allPts.push([r.x, r.y]); });
+    for (const list of ['labels', 'grounds', 'ports']) for (const o of s0[list] || []) if (o) allPts.push([o.x, o.y]);
+    wires0.forEach(w => { if (okW(w)) allPts.push(w.a, w.b); });
+    const wiresAt = q => wires0.filter((w, i) => okW(w) && !selWire(i) && C.onSeg(q[0], q[1], w.a, w.b)).length;
+    wires0.forEach((w, i) => {
+      if (!okW(w) || selWire(i)) return;
+      for (const [e, f] of [['a', 'b'], ['b', 'a']]) {
+        const k = ptKey(w[e]);
+        if (ripped.has(i) || !movedAt.has(k) || fixedPinAt.has(k) || fixedItemAt.has(k) || wiresAt(w[e]) !== 1) continue;
+        if (allPts.some(q => C.onSeg(q[0], q[1], w.a, w.b) && !sameXY(q, w.a) && !sameXY(q, w.b))) continue;
+        ripped.add(i);
+        const other = w[f], to = movedAt.has(ptKey(other)) ? movedAt.get(ptKey(other)) : other;
+        bridges.push([movedAt.get(k), to]);
+      }
+    });
+  }
+  const touchesKept = q => wires0.some((w, i) => okW(w) && !selWire(i) && !ripped.has(i) && C.onSeg(q[0], q[1], w.a, w.b));
+  const fixedContact = q => touchesKept(q) || fixedPinAt.has(ptKey(q)) || fixedItemAt.has(ptKey(q));
+  wires0.forEach((w0, i) => {
+    if (!okW(w0) || !selWire(i)) return;
+    const w = s.wires[i];
+    w.a = [w0.a[0] + delta[0], w0.a[1] + delta[1]]; w.b = [w0.b[0] + delta[0], w0.b[1] + delta[1]];
+    moves.push([w0.a, w.a], [w0.b, w.b]);
+    // fixed points on the inner part of the wire keep their connection
+    const inner = new Set();
+    for (const k of [...fixedPinAt, ...fixedItemAt]) { const q = k.split(',').map(Number); if (C.onSeg(q[0], q[1], w0.a, w0.b) && !sameXY(q, w0.a) && !sameXY(q, w0.b)) inner.add(k); }
+    wires0.forEach((v, j) => { if (j !== i && okW(v) && !selWire(j)) for (const q of [v.a, v.b]) if (C.onSeg(q[0], q[1], w0.a, w0.b) && !sameXY(q, w0.a) && !sameXY(q, w0.b)) inner.add(ptKey(q)); });
+    for (const k of inner) { const q = k.split(',').map(Number); bridges.push([[q[0] + delta[0], q[1] + delta[1]], q]); }
+  });
+  // moved points: back to the old place if something stays there; and to each other if they were together
+  const byOld = new Map();
+  for (const [q, n] of moves) { const k = ptKey(q); if (!byOld.has(k)) byOld.set(k, { q, ns: [] }); const e = byOld.get(k); if (!e.ns.some(x => sameXY(x, n))) e.ns.push(n); }
+  for (const { q, ns } of byOld.values()) {
+    for (let j = 1; j < ns.length; j++) bridges.push([ns[j], ns[0]]);
+    if (!sameXY(ns[0], q) && fixedContact(q)) bridges.push([ns[0], q]);
+  }
+  const wires = s.wires = (Array.isArray(s.wires) ? s.wires : []).filter((w, i) => !ripped.has(i));
+  bridges.forEach(([n, q], j) => {
+    if (sameXY(n, q)) return;
+    // flip 'route': find a free path; a number: an L shape, bit j selects the corner side of bridge j
+    const path = flip === 'route' ? routeWire(s, n, q) : null;
+    const pts = path || (((flip === 'route' ? 0 : flip) >> j) & 1 ? [n, [q[0], n[1]], q] : [n, [n[0], q[1]], q]);
+    for (let k = 1; k < pts.length; k++) wires.push({ a: pts[k - 1].slice(), b: pts[k].slice() });
+  });
+  return { s: dropZeroWires(s), n: bridges.length };
+}
+// Use the rubber band if it keeps the connections. Else use bridges, with each corner side until the
+// connections are the same. ok is false if no way keeps them.
+function transformKeep(s0, sel, change, delta, nets0){
+  const want = nets0 || terminalNets(s0);
+  const a = transformConnected(s0, sel, change, delta);
+  if (!newDiagonal(s0, a) && sameNets(want, terminalNets(dropZeroWires(JSON.parse(JSON.stringify(a)))))) return { s: a, ok: true };
+  const routed = moveWithBridges(s0, sel, change, delta, 'route');
+  if (sameNets(want, terminalNets(routed.s))) return { s: routed.s, ok: true };
+  const first = moveWithBridges(s0, sel, change, delta, 0);
+  if (sameNets(want, terminalNets(first.s))) return { s: first.s, ok: true };
+  const tries = first.n <= MAX_BRIDGE_SEARCH ? 1 << first.n : 2;
+  for (let f = 1; f < tries; f++) {
+    const b = moveWithBridges(s0, sel, change, delta, first.n <= MAX_BRIDGE_SEARCH ? f : -1);
+    if (sameNets(want, terminalNets(b.s))) return { s: b.s, ok: true };
+  }
+  return { s: a, ok: false };
+}
+// Remove a wire that is the same as another wire or lies on it. The connections do not change,
+// because the ends of a removed wire are on the wire that stays.
+function dropCoveredWires(s){
+  const w = (s.wires || []).filter(x => x && Array.isArray(x.a) && Array.isArray(x.b));
+  const keep = w.map(() => true);
+  for (let i = 0; i < w.length; i++) for (let j = 0; j < w.length; j++) {
+    if (i === j || !keep[j] || !keep[i]) continue;
+    const covered = C.onSeg(w[i].a[0], w[i].a[1], w[j].a, w[j].b) && C.onSeg(w[i].b[0], w[i].b[1], w[j].a, w[j].b);
+    const same = sameXY(w[i].a, w[j].a) && sameXY(w[i].b, w[j].b) || sameXY(w[i].a, w[j].b) && sameXY(w[i].b, w[j].a);
+    if (covered && (!same || i > j)) keep[i] = false;
+  }
+  s.wires = w.filter((_, i) => keep[i]);
+  return s;
+}
 // Remove wires of length zero after a move. Returns the sheet; the wire indices change.
 function dropZeroWires(s){ s.wires = (s.wires || []).filter(w => !(w && Array.isArray(w.a) && Array.isArray(w.b) && sameXY(w.a, w.b))); return s; }
+const MAX_BRIDGE_SEARCH = 6, ROUTE_MARGIN = 6, ROUTE_BEND_COST = 4;   // grid units; a bend costs as much as 4 steps
+const warnChanged = () => toast('Some connections changed, because the page found no wire path that keeps them. Press Ctrl+Z to undo.', 'err');
 function editConnected(keys, change){
   if (!keys.length) return;
   const sel = new Set(keys);
   const s0 = JSON.parse(JSON.stringify(sheet()));
-  mutate(s => { const n = dropZeroWires(transformConnected(s0, sel, change, null)); for (const k of Object.keys(s)) delete s[k]; Object.assign(s, n); });
+  const r = transformKeep(s0, sel, change, null);
+  mutate(s => { const n = dropCoveredWires(dropZeroWires(r.s)); for (const k of Object.keys(s)) delete s[k]; Object.assign(s, n); });
+  if (!r.ok) warnChanged();
   S.sel = new Set([...S.sel].filter(k => !k.startsWith('w:')));
   render();
 }
@@ -1510,23 +1705,26 @@ function mirrorSel(){
   editConnected(items.map(x => 'p:' + x.i), (t, o) => { o.mirror = !(o.mirror === true); });
 }
 function startMove(p){
-  S.drag = { kind: 'move', start: p, base: JSON.stringify(sheet()), sel: new Set(S.sel), moved: false };
+  S.drag = { kind: 'move', start: p, base: JSON.stringify(sheet()), sel: new Set(S.sel), moved: false, ok: true, nets: null };
 }
 function doMove(p){
   const d = S.drag; const dx = p[0] - d.start[0], dy = p[1] - d.start[1];
   if (!dx && !dy && !d.moved) return;
   d.moved = true;
-  S.work.sheets[S.cur] = transformConnected(JSON.parse(d.base), d.sel, (t, o) => { o.x += dx; o.y += dy; }, [dx, dy]);
+  if (!d.nets) d.nets = terminalNets(JSON.parse(d.base));
+  const r = transformKeep(JSON.parse(d.base), d.sel, (t, o) => { o.x += dx; o.y += dy; }, [dx, dy], d.nets);
+  S.work.sheets[S.cur] = r.s; d.ok = r.ok;
   renderItems();
 }
 function endMove(){
   const d = S.drag; S.drag = null;
   if (!d.moved) return;
-  const now = JSON.stringify(dropZeroWires(sheet()));
+  const now = JSON.stringify(dropCoveredWires(dropZeroWires(sheet())));
   S.work.sheets[S.cur] = JSON.parse(d.base);
   mutate(sh => { for (const k of Object.keys(sh)) delete sh[k]; Object.assign(sh, JSON.parse(now)); });
   S.sel = new Set([...S.sel].filter(k => !k.startsWith('w:')));
   render();
+  if (!d.ok) warnChanged();
 }
 function hitKey(e){ const t = e.target.closest && e.target.closest('[data-k]'); return t ? t.getAttribute('data-k') : null; }
 function inBox(s, x0, y0, x1, y1){

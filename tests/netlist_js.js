@@ -1,4 +1,4 @@
-// Run the netlist core of artifact/index.html (the <script id="ms-core"> block) on JSON input.
+// Run the netlist core of skill/mini-spice/assets/index.html (the <script id="ms-core"> block) on JSON input.
 // Usage: node netlist_js.js INDEX_HTML FIXTURE_DIR  -> JSON results on stdout.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');

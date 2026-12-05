@@ -1,17 +1,26 @@
-"""Package checks: jelk.json, versions, skill file (jelk plan v3, sections 4.2 to 4.4).
+"""Package checks: skill folder, version tags, skill file (jelk package layout 2).
 
 Run: python3 tests/test_package.py   (Python standard library only)
 """
+import io
 import json
 import os
 import re
+import subprocess
 import sys
+import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL_MAX_BYTES = 20 * 1024            # jelk plan v3, section 4.4
-META_TAG_MAX_LINE = 15                 # jelk plan v3, section 4.3
-DESCRIPTION_MAX_CHARS = 200            # jelk plan v3, section 4.2
+NAME = 'mini-spice'
+REPO = 'https://github.com/canotir/mini-spice-editor'
+SKILL_DIR = os.path.join('skill', NAME)
+META_TAG_MAX_LINE = 15                 # jelk package layout 2, section 3
+DESCRIPTION_MAX_CHARS = 200            # jelk package layout 2, section 4.1 (limit of claude.ai)
 CAPABILITIES = {'db': {'rules': [{'path': '', 'read': 'view', 'write': 'owner'}]}, 'user': {}}
+# Files of the skill folder. The installer zips the full folder, so no other file is allowed.
+SKILL_FILES = sorted(['SKILL.md', 'assets/index.html', 'references/data-notes.md', 'references/integration.md', 'scripts/netlist.py', 'scripts/page_check.py'])
+# Other places in the page that hold the version: (description, regular expression with one group).
+PAGE_VERSIONS = [('VERSION constant', r"const VERSION = '([^']+)';"), ('header comment', r'\n  mini-spice (\S+): a single-file')]
 results = []
 
 
@@ -25,43 +34,65 @@ def read(rel):
         return fh.read()
 
 
+def skill_files():
+    found = []
+    for base, dirs, files in os.walk(os.path.join(ROOT, SKILL_DIR)):
+        dirs[:] = [d for d in dirs if d != '__pycache__']
+        for f in files:
+            found.append(os.path.relpath(os.path.join(base, f), os.path.join(ROOT, SKILL_DIR)).replace(os.sep, '/'))
+    return sorted(found)
+
+
 def main():
-    man = json.loads(read('jelk.json'))
-    ver = man.get('version', '')
-    check('manifest schema 1 and name', man.get('jelk') == 1 and re.fullmatch(r'[a-z][a-z0-9-]{1,39}', man.get('name', '')) and man['name'] == 'mini-spice')
-    check('manifest version is SemVer', re.fullmatch(r'\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?', ver), ver)
-    d = man.get('description', '')
-    check('description: short, printable, no links, no markdown', len(d) <= DESCRIPTION_MAX_CHARS and d.isprintable() and 'http' not in d and not re.search(r'[*_`\[\]#]', d), d)
-    check('license MIT', man.get('license') == 'MIT')
-    art = man['parts']['artifact']
-    paths = [art['entry'], *art['files'], *art.get('claudeDocs', []), art['dataNotes'], man['parts']['skill']['path']]
-    missing = [p for p in paths if not os.path.isfile(os.path.join(ROOT, p))]
-    check('every path in the manifest exists', not missing, missing)
-    check('entry is listed in files', art['entry'] in art['files'])
-    check('capabilities as in the spec', art.get('capabilities') == CAPABILITIES, art.get('capabilities'))
-    check('no connectors, only the parts artifact and skill', art.get('connectors') == [] and sorted(man['parts']) == ['artifact', 'skill'])
+    files = skill_files()
+    check('skill folder has exactly the expected files', files == SKILL_FILES, files)
 
-    page = read(art['entry'])
+    skill = read(os.path.join(SKILL_DIR, 'SKILL.md'))
+    fm = re.match(r'^---\nname: (\S+)\ndescription: "([^"\n]*)"\n---\n', skill)
+    check('frontmatter with name and description', fm is not None)
+    check('skill name equals package name', fm and fm.group(1) == NAME, fm and fm.group(1))
+    d = fm.group(2) if fm else ''
+    check('description is at most 200 characters', len(d) <= DESCRIPTION_MAX_CHARS, len(d))
+    m = re.search(r'^# ' + re.escape(NAME) + r'\n\nJelk-package: ' + re.escape(NAME) + r'@(\S+)\n', skill, re.M)
+    check('Jelk-package line directly below the top heading', m is not None)
+    ver = m.group(1) if m else ''
+    check('version is SemVer', re.fullmatch(r'\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?', ver), ver)
+    check('skill names the repository', REPO in skill)
+    check('skill has no jelk commands', '/jelk' not in skill)
+    check('skill declares the expected capabilities', json.dumps(CAPABILITIES) in skill)
+
+    page = read(os.path.join(SKILL_DIR, 'assets', 'index.html'))
     head = page.split('\n')[:META_TAG_MAX_LINE]
-    tag = [l for l in head if 'name="jelk-package"' in l]
-    check('meta tag within the first 15 lines', len(tag) == 1)
-    m = re.search(r'content="mini-spice@([^"]+)"', tag[0]) if tag else None
-    check('meta tag version equals manifest version', m and m.group(1) == ver, m and m.group(1))
-    m = re.search(r"const VERSION = '([^']+)';", page)
-    check('page VERSION equals manifest version', m and m.group(1) == ver, m and m.group(1))
+    tag = [line for line in head if 'name="jelk-package"' in line]
+    check('page meta tag within the first 15 lines', len(tag) == 1)
+    t = re.search(r'content="' + re.escape(NAME) + r'@([^"]+)"', tag[0]) if tag else None
+    check('page meta tag version equals skill version', t and t.group(1) == ver, t and t.group(1))
+    for what, rx in PAGE_VERSIONS:
+        v = re.search(rx, page)
+        check(f'page {what} equals skill version', v and v.group(1) == ver, v and v.group(1))
 
-    skill = read(man['parts']['skill']['path'])
-    size = len(skill.encode('utf-8'))
-    check('skill file is at most 20 KB', size <= SKILL_MAX_BYTES, size)
-    check('skill name equals package name', re.search(r'^name: "mini-spice"$', skill, re.M) is not None)
-    check('skill has the Jelk-package line', f'Jelk-package: mini-spice@{ver}' in skill)
-    check('skill version equals manifest version', f'Skill version: {ver}' in skill)
-    check('skill names the repository', 'https://github.com/canotir/mini-spice-editor' in skill)
+    r = subprocess.run([sys.executable, os.path.join(ROOT, SKILL_DIR, 'scripts', 'page_check.py')], capture_output=True, text=True)
+    out = json.loads(r.stdout) if r.returncode == 0 else {}
+    check('page_check.py gives the package and the version', out.get('package') == NAME and out.get('version') == ver, r.stdout or r.stderr)
 
-    integ = read('claude/integration.md')
-    check('integration doc version equals manifest version', f'Version: {ver}.' in integ)
+    integ = read(os.path.join(SKILL_DIR, 'references', 'integration.md'))
+    iv = re.search(r'^Version: (\S+?)\.?$', integ, re.M)
+    check('integration doc version equals skill version', iv is None or iv.group(1) == ver, iv and iv.group(1))
+    release = ver.split('-')[0]
     check('changelog has an entry for the version', re.search(r'^## ' + re.escape(ver) + r' ', read('CHANGELOG.md'), re.M) is not None)
-    check('data notes have an entry for the version', f'## {ver}' in read(art['dataNotes']))
+    notes = read(os.path.join(SKILL_DIR, 'references', 'data-notes.md'))
+    check('data notes name the release', re.search(r'(^## |\| )' + re.escape(release) + r'\b', notes, re.M) is not None)
+
+    readme = read('README.md')
+    check('README has the installer prompt for this package', f'Install or update the Claude skill {NAME} from {REPO}.' in readme)
+    check('README has no jelk install or update command', not re.search(r'/jelk (install|update)(?! ' + re.escape(NAME) + r'`: do not)', readme))
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        for f in files:
+            z.write(os.path.join(ROOT, SKILL_DIR, f), f'{NAME}/{f}')
+    names = zipfile.ZipFile(buf).namelist()
+    check('skill package has the folder at the top level', f'{NAME}/SKILL.md' in names and all(n.startswith(NAME + '/') for n in names))
 
     n = sum(r for _, r in results)
     print(f'{n}/{len(results)} passed')

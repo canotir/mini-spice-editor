@@ -1,4 +1,4 @@
-"""Netlist tests: the page (JavaScript, run in Node) and claude/netlist.py must give the expected text.
+"""Netlist tests: the page (JavaScript, run in Node) and skill/mini-spice/scripts/netlist.py must give the expected text.
 
 Run: python3 tests/test_netlist.py            (needs Node.js)
      python3 tests/test_netlist.py --update   (write new expected files; examine the diff before you commit)
@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FIX = os.path.join(HERE, 'fixtures')
 EXP = os.path.join(FIX, 'expected')
-sys.path.insert(0, os.path.join(ROOT, 'claude'))
+sys.path.insert(0, os.path.join(ROOT, 'skill', 'mini-spice', 'scripts'))
 import netlist as N  # noqa: E402
 
 
@@ -29,7 +29,7 @@ def python_results():
 
 
 def js_results():
-    p = subprocess.run(['node', os.path.join(HERE, 'netlist_js.js'), os.path.join(ROOT, 'artifact', 'index.html'), FIX],
+    p = subprocess.run(['node', os.path.join(HERE, 'netlist_js.js'), os.path.join(ROOT, 'skill', 'mini-spice', 'assets', 'index.html'), FIX],
                        capture_output=True, text=True, check=True)
     return json.loads(p.stdout)
 

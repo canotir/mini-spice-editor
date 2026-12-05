@@ -2,7 +2,7 @@
 """mini-spice reference netlister, netlist algorithm 1.
 
 This file implements spec section 5 with the Python standard library only.
-The page (artifact/index.html, object MSCore) implements the same algorithm.
+The page (assets/index.html, object MSCore) implements the same algorithm.
 For the same saved units, both must give the same text, byte for byte.
 
 Usage:

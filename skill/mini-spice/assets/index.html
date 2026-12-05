@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="jelk-package" content="mini-spice@0.1.0">
+<meta name="jelk-package" content="mini-spice@0.2.0-dev">
 <title>mini-spice</title>
 <!--
-  mini-spice 0.1.0: a single-file schematic editor. The schematic and a SPICE netlist are stored in this
+  mini-spice 0.2.0-dev: a single-file schematic editor. The schematic and a SPICE netlist are stored in this
   artifact's project database, so Claude can read and edit them. Specification: docs/specification.md.
   This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary,
   revised by a human. Examine it before use.
@@ -206,7 +206,7 @@ main.cm-open{grid-template-columns:62px 1fr 340px 330px}
 <script id="ms-core">
 /* ---------- mini-spice core: netlist algorithm 1, values, models, safety, BOM ----------
    Pure functions without DOM access. The page uses them, and tests run them in Node.
-   claude/netlist.py implements the same algorithm. Keep both equal (spec section 5). */
+   scripts/netlist.py implements the same algorithm. Keep both equal (spec section 5). */
 const MSCore = (() => {
   'use strict';
   const ALGO = 1;
@@ -824,7 +824,7 @@ if (typeof module !== 'undefined') module.exports = MSCore;
 'use strict';
 (() => {
 const C = MSCore;
-const VERSION = '0.1.0';
+const VERSION = '0.2.0-dev';
 const G = 10;                                   // px per grid unit at zoom 1
 const CONNECT_WAIT_MS = 3000, NET_DEBOUNCE_MS = 1500, MAX_SHEET_JSON_CHARS = 200000, HISTORY_KEEP = 5;
 const LOCAL_KEY = 'mini-spice:v1:local';

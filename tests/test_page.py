@@ -11,7 +11,7 @@ import sys
 from playwright.async_api import async_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-URL = 'file://' + os.path.join(HERE, '..', 'artifact', 'index.html')
+URL = 'file://' + os.path.join(HERE, '..', 'skill', 'mini-spice', 'assets', 'index.html')
 MOCK = os.path.join(HERE, 'mock.js')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 results = []

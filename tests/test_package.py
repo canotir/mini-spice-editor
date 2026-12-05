@@ -76,8 +76,8 @@ def main():
     check('page_check.py gives the package and the version', out.get('package') == NAME and out.get('version') == ver, r.stdout or r.stderr)
 
     integ = read(os.path.join(SKILL_DIR, 'references', 'integration.md'))
-    iv = re.search(r'^Version: (\S+?)\.?$', integ, re.M)
-    check('integration doc version equals skill version', iv is None or iv.group(1) == ver, iv and iv.group(1))
+    iv = re.search(r'^Version: (\d+\.\d+\.\d+(?:-[0-9A-Za-z]+)?)\b', integ, re.M)
+    check('integration doc version equals skill version', iv and iv.group(1) == ver, iv and iv.group(1))
     release = ver.split('-')[0]
     check('changelog has an entry for the version', re.search(r'^## ' + re.escape(ver) + r' ', read('CHANGELOG.md'), re.M) is not None)
     notes = read(os.path.join(SKILL_DIR, 'references', 'data-notes.md'))

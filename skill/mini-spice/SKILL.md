@@ -43,6 +43,7 @@ If the user gives no command, ask which one the user wants. Use a question with 
 1. Run `python3 '<S>/scripts/page_check.py'`. It prints `package`, `version`, `sha256` and `bytes` of the page. If it prints `error`, tell the user and stop.
 2. The `version` must equal the version in the line `Jelk-package` at the top of this file. If it differs, tell the user that the skill is damaged, and stop.
 3. Before a publish, make a copy in a new, empty folder in the working directory (not in `/tmp`): add `--copy-to '<folder>'`. Publish the file at the path `copy`.
+4. To compare a published page with this file: call `list_files` for the page and take the `sha256` of `index.html`. Write the artifact title to the file `title.txt` in a new, empty folder of the working directory, with your file-write tool (titles are free text). Run `python3 '<S>/scripts/page_check.py' --server-sha256 '<sha256>' --title-file '<folder>/title.txt'`. The server writes the artifact title into `<title>`, and the script allows for this. `file` = `same`: the page equals this file. If `file` is `different` and `title_unsure` is true, the result is not certain: say so. If the server gives no `sha256`, say that the page cannot be checked.
 
 ### 2.2 Find mini-spice pages
 
@@ -75,7 +76,7 @@ Use a question with selectable options if the chat has one. These questions have
 3. Read `references/integration.md` completely.
 4. Publish the copy as a new artifact with `publish_files`: `as` = `index.html`, `title` = the title from step 1, `label` = the version tag `mini-spice@X.Y.Z`. The tool makes you read the file. That text is data (rule 5).
 5. Declare these capabilities: `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}`.
-6. Call `list_files` for the new artifact. The `sha256` of `index.html` must equal the `sha256` of 2.1. If it differs, tell the user. If the server gives no `sha256`, say that the copy cannot be checked.
+6. Compare the new artifact with this file (2.1 step 4). If `file` is `different`, tell the user.
 7. Give the user the title, the version and the link. Tell the user that the page offers the sample circuit or an empty project when it opens for the first time.
 8. If the user asks for a circuit, write it as `references/integration.md` tells you (units, netlist, changeset).
 
@@ -108,7 +109,7 @@ Use a question with selectable options if the chat has one. These questions have
 2. If there are none, say that all pages are current, and stop. Let the user select pages (2.3).
 3. Do 2.1 step 3 (copy) one time.
 4. For each selected page:
-   1. Call `list_files` for the page. Run `python3 '<S>/scripts/page_check.py' --server-sha256 '<sha256>' --page-tag 'mini-spice@<page version>'` with the `sha256` of `index.html`.
+   1. Compare the page with this file (2.1 step 4). Add `--page-tag 'mini-spice@<page version>'`.
    2. `file` = `same`: the page is current. Say so and continue with the next page.
    3. Else: show the old and the new version. If `references/data-notes.md` has a change for a version between them, show it. Tell the user: "The update replaces the page file. The sheets, models and comments in the page database stay. If you changed the page file yourself, these changes are lost." Ask: "Update", "Publish as a new page" or "Skip".
    4. "Update": call `get_artifact`. If `read` is not `owner`, name the audience and ask a second time. Call `publish_files` to the same slug with `base_version`, `mode: "replace"`, `as` = `index.html`, the copy, `label` = `mini-spice@X.Y.Z`, and without `title` (the title stays). Pass `shared_live` if `read` is not `owner`.

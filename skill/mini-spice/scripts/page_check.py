@@ -5,13 +5,19 @@ Reads the page ../assets/index.html next to the folder of this script and prints
 Python 3 standard library only. The same file is in each jelk package.
 
 Use:
-  python3 page_check.py [--server-sha256 HEX] [--page-tag NAME@VERSION] [--copy-to DIR]
+  python3 page_check.py [--server-sha256 HEX] [--title-file FILE] [--page-tag NAME@VERSION] [--copy-to DIR]
 
-Output keys: package, version, sha256, bytes; with options also file, page, copy.
+Output keys: package, version, sha256, bytes; with options also file, title_sha256, title_unsure, page, copy.
+
+The server writes the artifact title into the <title> element of a published page. So the file on the
+server has a different SHA-256 if the artifact title differs from the <title> of the page. --title-file
+gives the artifact title (a UTF-8 text file, written with a file tool, because titles are free text).
+The script then compares the server hash with the page after the same title change.
 Exit code 0 on success, 1 on an error (the JSON object then has the key "error").
 """
 import argparse
 import hashlib
+import html
 import json
 import os
 import re
@@ -24,6 +30,8 @@ TAG_RE = re.compile(r'<meta name="jelk-package" content="([a-z][a-z0-9-]{1,39})@
 VERSION_RE = re.compile(r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]{1,40}))?$')
 PAGE_TAG_RE = re.compile(r'^([a-z][a-z0-9-]{1,39})@(.{1,60})$')
 SHA256_RE = re.compile(r'^[0-9a-f]{64}$')
+TITLE_RE = re.compile(rb'<title>[^<]*</title>')
+TITLE_MAX_CHARS = 500
 
 
 def fail(message):
@@ -43,6 +51,7 @@ def version_key(text):
 def main():
     ap = argparse.ArgumentParser(description='Check the page of this jelk package.')
     ap.add_argument('--server-sha256', help='sha256 of the page file on the server (from list_files)')
+    ap.add_argument('--title-file', help='file that holds the artifact title, to compare with --server-sha256')
     ap.add_argument('--page-tag', help='version tag of a published page, NAME@VERSION')
     ap.add_argument('--copy-to', help='folder to copy the page into, for the publish tool')
     args = ap.parse_args()
@@ -62,11 +71,26 @@ def main():
     digest = hashlib.sha256(data).hexdigest()
     out = {'package': name, 'version': version, 'sha256': digest, 'bytes': len(data)}
 
+    expected = digest
+    if args.title_file is not None:
+        try:
+            with open(args.title_file, encoding='utf-8') as f:
+                title = f.read().strip()
+        except (OSError, UnicodeDecodeError):
+            fail('cannot read --title-file')
+        if not title or len(title) > TITLE_MAX_CHARS:
+            fail('the title is empty or too long')
+        titled = TITLE_RE.sub(b'<title>' + html.escape(title, quote=False).encode('utf-8') + b'</title>', data, count=1)
+        expected = hashlib.sha256(titled).hexdigest()
+        out['title_sha256'] = expected
+        # The escape rules of the server for these characters are not known.
+        out['title_unsure'] = any(c in title for c in '&<>"\'')
+
     if args.server_sha256 is not None:
         value = args.server_sha256.strip().lower()
         if not SHA256_RE.match(value):
             fail('--server-sha256 is not a SHA-256 value')
-        out['file'] = 'same' if value == digest else 'different'
+        out['file'] = 'same' if value in (digest, expected) else 'different'
 
     if args.page_tag is not None:
         m = PAGE_TAG_RE.match(args.page_tag.strip())

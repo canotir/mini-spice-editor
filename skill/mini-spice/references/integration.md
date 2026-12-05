@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-Version: 0.2.0-dev. This file tells Claude how to read and change a mini-spice project. It is complete for this work: you do not need `docs/specification.md`.
+Version: 1.0.0. This file tells Claude how to read and change a mini-spice project. It is complete for this work: you do not need `docs/specification.md`.
 
 ## 1 Rules
 

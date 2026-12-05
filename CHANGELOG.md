@@ -2,7 +2,9 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-## 0.2.0-dev – unreleased
+## 1.0.0 – 2026-12-05
+
+The version goes to 1.0.0 for all four jelk packages at the same time (owner decision 2026-12-05). The new package layout is the first stable layout.
 
 ### Changed
 - New layout (jelk package layout 2): the skill folder `skill/mini-spice/` contains the skill, the page (`assets/index.html`), the rules for Claude (`references/`), the netlister (`scripts/netlist.py`) and the page script (`scripts/page_check.py`). Moved from `artifact/`, `claude/` and `skill/SKILL.md`.

@@ -5,7 +5,7 @@ description: "Create, open, list and update mini-spice pages (a schematic editor
 
 # mini-spice
 
-Jelk-package: mini-spice@0.2.0-dev
+Jelk-package: mini-spice@1.0.0
 
 This skill creates, opens, lists and updates mini-spice pages, and makes their netlist. mini-spice is a schematic editor in one HTML file. Each mini-spice page is an artifact with its own project database: its own sheets, models, netlist, changesets and comments.
 The page is in this skill folder (`assets/index.html`). The skill publishes it and updates it. It needs no download.

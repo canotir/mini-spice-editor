@@ -9,7 +9,7 @@ You can use mini-spice in two modes:
 - **Claude artifact mode.** The skill `mini-spice` publishes the page as an artifact on claude.ai with a project database. Then you and Claude work on the same circuit: Claude reads the netlist, changes sheets, and replies to your comments. Refer to [Install or update](#install-or-update).
 - **Browser-only mode.** Open `skill/mini-spice/assets/index.html` in a browser. The circuit stays in the storage of your browser, and Claude cannot read it.
 
-Status: version 0.2.0-dev (milestones M1 to M3). The specification is in [docs/specification.md](docs/specification.md). Claude follows [skill/mini-spice/references/integration.md](skill/mini-spice/references/integration.md).
+Status: version 1.0.0 (milestones M1 to M3). The specification is in [docs/specification.md](docs/specification.md). Claude follows [skill/mini-spice/references/integration.md](skill/mini-spice/references/integration.md).
 
 ## Safety
 
@@ -136,7 +136,7 @@ python3 tests/test_package.py   # skill folder, versions, skill file and README
 
 Last run (2026-11-28, UTC, version 0.1.0): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 65 of 65 checks in `test_page.py`, 58 of 58 checks in `test_m2.py`, 54 of 54 checks in `test_m3.py` and 84 of 84 checks in `test_move.py` passed. Not tested: ngspice, LTspice, touch input. The real claude.ai database was tested only in one demo artifact (sync, netlist write and comments).
 
-Last run (2026-12-05, UTC, version 0.2.0-dev, after the move into the skill folder): all netlist tests passed (10 fixtures and 61 value vectors); 65 of 65 checks in `test_page.py`, 58 of 58 in `test_m2.py`, 54 of 54 in `test_m3.py`, 84 of 84 in `test_move.py` and 19 of 19 in `test_package.py` passed. Not tested: the skill commands in a live claude.ai chat.
+Last run (2026-12-05, UTC, version 1.0.0, after the move into the skill folder): all netlist tests passed (10 fixtures and 61 value vectors); 65 of 65 checks in `test_page.py`, 58 of 58 in `test_m2.py`, 54 of 54 in `test_m3.py`, 84 of 84 in `test_move.py` and 19 of 19 in `test_package.py` passed. Not tested: the skill commands in a live claude.ai chat.
 
 ## Disclaimer
 

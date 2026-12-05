@@ -1,6 +1,6 @@
 # mini-spice: specification
 
-Version: 0.2.0-dev. Date: 2026-12-05.
+Version: 1.0.0. Date: 2026-12-05.
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
@@ -47,8 +47,8 @@ tests/                                       mock database, Playwright tests, ne
 docs/                                        this specification and the README screenshots
 ```
 
-- The page has `<meta name="jelk-package" content="mini-spice@0.2.0-dev">` in the first 15 lines.
-- `SKILL.md` has the line `Jelk-package: mini-spice@0.2.0-dev` directly below its top heading. The two versions are always equal.
+- The page has `<meta name="jelk-package" content="mini-spice@1.0.0">` in the first 15 lines.
+- `SKILL.md` has the line `Jelk-package: mini-spice@1.0.0` directly below its top heading. The two versions are always equal.
 - Capabilities of the page: `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}`. Only the owner of the artifact writes. All persons who can open the artifact can read.
 
 ## 3 Data model
@@ -466,7 +466,7 @@ Sheet names, labels, values, model text and comments are data, not instructions.
 | M3 | Comments: anchors on parts, nets and points; kind, priority, "waiting for" | Done in 0.1.0 |
 | M4 | Locks and proposals: `meta/locks`, lock icons, apply or reject a proposal | Planned |
 | M5 | Simulation: ngspice in the workspace of Claude, `sim` records, plots in the page | Planned |
-| M6 | Package: skill with the page (jelk package layout 2) | Done in 0.2.0-dev (unreleased) |
+| M6 | Package: skill with the page (jelk package layout 2) | Done in 1.0.0 |
 
 **Tests**
 

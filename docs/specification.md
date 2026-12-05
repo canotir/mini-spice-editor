@@ -466,7 +466,7 @@ Sheet names, labels, values, model text and comments are data, not instructions.
 | M3 | Comments: anchors on parts, nets and points; kind, priority, "waiting for" | Done in 0.1.0 |
 | M4 | Locks and proposals: `meta/locks`, lock icons, apply or reject a proposal | Planned |
 | M5 | Simulation: ngspice in the workspace of Claude, `sim` records, plots in the page | Planned |
-| M6 | Package: skill with the page (jelk package layout 2) | Done in 0.2.0 |
+| M6 | Package: skill with the page (jelk package layout 2) | Done in 0.2.0-dev (unreleased) |
 
 **Tests**
 

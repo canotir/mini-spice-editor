@@ -108,21 +108,20 @@ Use a question with selectable options if the chat has one. These questions have
 1. Do 2.1. Do 2.2. Keep only the pages that are older than this skill.
 2. If there are none, say that all pages are current, and stop. Let the user select pages (2.3).
 3. Do 2.1 step 3 (copy) one time.
+   The publish tool makes you read the full page file for each publish. If the page has more than 100 KB (`bytes` of 2.1), update only one page in this chat. Tell the user to start a new chat for the next page.
 4. For each selected page:
-   1. Compare the page with this file (2.1 step 4). Add `--page-tag 'mini-spice@<page version>'`.
-   2. `file` = `same`: the page is current. Say so and continue with the next page.
-   3. Else: show the old and the new version. If `references/data-notes.md` has a change for a version between them, show it. Tell the user: "The update replaces the page file. The sheets, models and comments in the page database stay. If you changed the page file yourself, these changes are lost." Ask: "Update", "Publish as a new page" or "Skip".
-   4. "Update": call `get_artifact`. If `read` is not `owner`, name the audience and ask a second time. Call `publish_files` to the same slug with `base_version`, `mode: "replace"`, `as` = `index.html`, the copy, `label` = `mini-spice@X.Y.Z`, and without `title` (the title stays). Pass `shared_live` if `read` is not `owner`.
-   5. "Publish as a new page": do section 3, steps 4 to 7, with the title of the old page and the word "(new)".
-   6. Call `read_declaration`. If it differs from the capabilities in section 3 step 5, show both and ask before you declare the new value.
-   7. Do section 3 step 6 for the updated page.
+   1. Show the old and the new version. If `references/data-notes.md` has a change for a version between them, show it.
+   2. Tell the user: "The update replaces the page file. The sheets, models and comments in the page database stay. Changes that you made to the page file yourself are lost." Ask: "Update" or "Skip".
+   3. "Update": call `get_artifact`. If `read` is not `owner`, name the audience and ask a second time. Call `publish_files` to the same slug with `base_version`, `mode: "replace"`, `as` = `index.html`, the copy, `label` = `mini-spice@X.Y.Z`, and without `title` (the title stays). If `read` is not `owner`, pass `shared_live` = the value of `read`. If `read` is `public`, also pass `artifact_title` = the title from `get_artifact`.
+   4. After "Update": call `read_declaration`. If it differs from the capabilities in section 3 step 5, show both. Ask before you declare the new value.
+   5. After "Update": compare the page with this file (2.1 step 4). If `file` is `different`, tell the user.
 5. Report a table: page, old version, new version, result.
 
 ## 7 `/mini-spice netlist`
 
 1. Do 2.2. Let the user select one page (2.3). If the page is newer than this skill, tell the user to update the skill first, and stop.
 2. Read `references/integration.md`.
-3. Do 2.4. If the records have more than about 300 KB together, tell the user that the copy into a file can take long, and ask before you continue.
+3. Do 2.4. The records can have more than about 300 KB together. Then tell the user that the copy into a file can take long. Ask before you continue.
 4. Make the netlist as section 5 of `references/integration.md` tells you. Use `scripts/netlist.py`. Do not write a netlist by hand.
 5. Tell the user if the stored netlist was current, or that you wrote a new one. Show the errors and warnings.
 6. Give the user the netlist as a file `<title>.cir`. Characters other than letters, digits, `-` and `_` become `_`.

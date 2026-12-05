@@ -2,13 +2,11 @@
 
 Run: python3 tests/test_package.py   (Python standard library only)
 """
-import io
 import json
 import os
 import re
 import subprocess
 import sys
-import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAME = 'mini-spice'
@@ -37,7 +35,6 @@ def read(rel):
 def skill_files():
     found = []
     for base, dirs, files in os.walk(os.path.join(ROOT, SKILL_DIR)):
-        dirs[:] = [d for d in dirs if d != '__pycache__']
         for f in files:
             found.append(os.path.relpath(os.path.join(base, f), os.path.join(ROOT, SKILL_DIR)).replace(os.sep, '/'))
     return sorted(found)
@@ -86,13 +83,6 @@ def main():
     readme = read('README.md')
     check('README has the installer prompt for this package', f'Install or update the Claude skill {NAME} from {REPO}.' in readme)
     check('README has no jelk install or update command', not re.search(r'/jelk (install|update)(?! ' + re.escape(NAME) + r'`: do not)', readme))
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, 'w') as z:
-        for f in files:
-            z.write(os.path.join(ROOT, SKILL_DIR, f), f'{NAME}/{f}')
-    names = zipfile.ZipFile(buf).namelist()
-    check('skill package has the folder at the top level', f'{NAME}/SKILL.md' in names and all(n.startswith(NAME + '/') for n in names))
 
     n = sum(r for _, r in results)
     print(f'{n}/{len(results)} passed')

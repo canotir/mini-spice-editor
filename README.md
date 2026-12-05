@@ -22,13 +22,14 @@ Send this prompt to Claude in a chat on claude.ai. The chat must have a shell th
 ```text
 Install or update the Claude skill mini-spice from https://github.com/canotir/mini-spice-editor.
 1. Find the newest release tag vX.Y.Z (no suffix) with git ls-remote. Clone this tag into a new, empty folder. Do not use a branch.
-2. Make the file mini-spice.skill: a ZIP file of the folder skill/mini-spice, with the folder mini-spice/ at the top level.
-3. Send me the file. Tell me the version and the files in it.
+2. Check that skill/mini-spice/SKILL.md exists and has the line "Jelk-package: mini-spice@X.Y.Z" with the version of the tag. If not, tell me and stop.
+3. Make the file mini-spice.skill: a ZIP file of the folder skill/mini-spice, with the folder mini-spice/ at the top level.
+4. Send me the file. Tell me the version and the files in it.
 ```
 
 Then do these steps:
 
-1. Save the skill from the file card. If the card cannot save skills, download the file and upload it in **Customize > Skills**.
+1. Save the skill from the file card. If the card cannot save skills, download the file and upload it in **Customize > Skills**. If the upload refuses the extension `.skill`, rename the file to `mini-spice.zip`.
 2. Type `/mini-spice new` to publish a new mini-spice page, or `/mini-spice update` to update your pages. Your circuits stay.
 
 Read `CHANGELOG.md` before an update. A prompt cannot save a skill for you. You always save it yourself.
@@ -37,6 +38,7 @@ Read `CHANGELOG.md` before an update. A prompt cannot save a skill for you. You 
 > Up to version 0.1.0, the jelk package manager installed this package. jelk no longer installs or updates packages. Your pages and their data stay. Install the skill with the prompt above, then type `/mini-spice update`. The old skill tells you to use `/jelk update mini-spice`: do not use this command anymore.
 
 The skill [jelk](https://github.com/canotir/jelk) shows all your jelk packages and their versions on one page.
+
 ## Skill commands
 
 The skill folder is `skill/mini-spice/`. It contains the skill (`SKILL.md`), the page (`assets/index.html`), the rules for Claude (`references/`), the netlister (`scripts/netlist.py`) and the page script (`scripts/page_check.py`).
@@ -50,7 +52,7 @@ The skill folder is `skill/mini-spice/`. It contains the skill (`SKILL.md`), the
 | `/mini-spice netlist` | Make the netlist with `scripts/netlist.py` and write it if it is out of date |
 | `/mini-spice` | Ask which of the commands above you want |
 
-The skill publishes only its own page, without changes. Before an update, it compares the page file on claude.ai with its own file. If you changed the page file (for example, you renamed the artifact), the update tells you that these changes will be lost. `references/integration.md` tells Claude how to read and change a project.
+The skill publishes only its own page, without changes. It updates only pages that are older than the skill, and it asks before each page. The update replaces the page file: changes that you made to the page file yourself are lost. After each publish, the skill compares the page on claude.ai with its own file. `references/integration.md` tells Claude how to read and change a project.
 
 ## Use
 
@@ -134,7 +136,7 @@ python3 tests/test_package.py   # skill folder, versions, skill file and README
 
 Last run (2026-11-28, UTC, version 0.1.0): all netlist tests passed (10 fixtures and 61 value vectors, page and Python); 65 of 65 checks in `test_page.py`, 58 of 58 checks in `test_m2.py`, 54 of 54 checks in `test_m3.py` and 84 of 84 checks in `test_move.py` passed. Not tested: ngspice, LTspice, touch input. The real claude.ai database was tested only in one demo artifact (sync, netlist write and comments).
 
-Last run (2026-12-05, UTC, version 0.2.0-dev, after the move into the skill folder): all netlist tests passed (10 fixtures and 61 value vectors); 65 of 65 checks in `test_page.py`, 58 of 58 in `test_m2.py`, 54 of 54 in `test_m3.py`, 84 of 84 in `test_move.py` and 20 of 20 in `test_package.py` passed. Not tested: the skill commands in a live claude.ai chat.
+Last run (2026-12-05, UTC, version 0.2.0-dev, after the move into the skill folder): all netlist tests passed (10 fixtures and 61 value vectors); 65 of 65 checks in `test_page.py`, 58 of 58 in `test_m2.py`, 54 of 54 in `test_m3.py`, 84 of 84 in `test_move.py` and 19 of 19 in `test_package.py` passed. Not tested: the skill commands in a live claude.ai chat.
 
 ## Disclaimer
 

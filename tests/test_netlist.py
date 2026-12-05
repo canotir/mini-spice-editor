@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FIX = os.path.join(HERE, 'fixtures')
 EXP = os.path.join(FIX, 'expected')
+sys.dont_write_bytecode = True  # keep the skill folder free of __pycache__ (see tests/test_package.py)
 sys.path.insert(0, os.path.join(ROOT, 'skill', 'mini-spice', 'scripts'))
 import netlist as N  # noqa: E402
 

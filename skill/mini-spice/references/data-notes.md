@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-## 0.2.0
+## 0.2.0 (unreleased)
 
 No change to the data. The page moved into the skill folder.
 

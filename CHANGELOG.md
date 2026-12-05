@@ -2,6 +2,26 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
+## 1.0.0 – 2026-12-05
+
+The version goes to 1.0.0 for all four jelk packages at the same time (owner decision 2026-12-05). The new package layout is the first stable layout.
+
+### Changed
+- New layout (jelk package layout 2): the skill folder `skill/mini-spice/` contains the skill, the page (`assets/index.html`), the rules for Claude (`references/`), the netlister (`scripts/netlist.py`) and the page script (`scripts/page_check.py`). Moved from `artifact/`, `claude/` and `skill/SKILL.md`.
+- The skill publishes the page from its own folder and uses its own netlister. It does not clone the repository.
+- README: the new section "Install or update" has a one-prompt installer. The section "Skill commands" has the command table.
+- Skill description: at most 200 characters (limit of claude.ai).
+- `tests/test_package.py` checks the skill folder, the versions, the skill file and the README.
+
+### Added
+- `/mini-spice update`: updates the selected older pages to the version of the skill. It asks before each page. After the publish, it compares the page on claude.ai with its own file. The data stays.
+- `scripts/page_check.py`: prints the version and the SHA-256 of the page, compares them with a published page, and makes the copy for the publish tool.
+
+### Removed
+- `jelk.json`. jelk no longer installs or updates packages.
+- The skill line `Skill version`. The line `Jelk-package` is the only version of the skill.
+- The publish label `jelk:mini-spice@X.Y.Z`. The label is now `mini-spice@X.Y.Z`.
+
 ## 0.1.0 – 2026-11-28
 
 The first version. It contains the milestones M1 to M3 of the specification (`docs/specification.md`), the skill and the integration doc.

@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-Version: 0.1.0. This file tells Claude how to read and change a mini-spice project. It is complete for this work: you do not need `docs/specification.md`.
+Version: 1.0.0. This file tells Claude how to read and change a mini-spice project. It is complete for this work: you do not need `docs/specification.md`.
 
 ## 1 Rules
 
@@ -106,11 +106,11 @@ Version: 0.1.0. This file tells Claude how to read and change a mini-spice proje
 
 ## 5 Netlist
 
-The page and `claude/netlist.py` make the same text from the same units. Use the script. Do not write a netlist by hand.
+The page and `scripts/netlist.py` make the same text from the same units. Use the script. Do not write a netlist by hand.
 
 1. Read `meta/project`, all `sheets/*` and all `models/*` (all pages of each list).
 2. Write them into a new file `state.json`: `{"project": {…}, "sheets": {"s_main": {…}}, "models": {…}}`. Copy the records exactly.
-3. Run `python3 claude/netlist.py state.json --json` from a clone of the release.
+3. Run `python3 '<S>/scripts/netlist.py' state.json --json`. `<S>` is the folder of the skill `mini-spice`.
 4. Read `netlist/main`. Compare its `sources` with the `sources` of the result (the key order does not matter).
    - Same `sources` and `algo` 1: the netlist is current. Do not write it.
    - Else write the result as `netlist/main` with `by: "claude"` and `at`. Use `ifVersion` if it exists.

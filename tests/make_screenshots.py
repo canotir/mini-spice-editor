@@ -59,7 +59,7 @@ async def main():
         await pg.screenshot(path=OUT + 'editor-subsheet.png')
         # 4: Activity review
         r = await pg.evaluate("__cw('sheets/s_amp', r => { r.parts.find(p => p.ref === 'R2').value = '47k'; r.parts.push({ref:'C1',type:'C',x:18,y:20,rot:0,mirror:false,value:'10p'}); r.wires.push({a:[16,20],b:[16,16]},{a:[20,20],b:[20,16]}); }, 'c1')")
-        await pg.evaluate(f"__cs('c1', {{ n: 1, summary: 'Lower the **gain** to 4.7 and add `C1` across R2 for stability.', units: [{{ unit: 'sheets/s_amp', op: 'edit', baseRev: 1, newRev: {r} }}], tests: {{ state: 'passed', command: 'python3 claude/netlist.py state.json', log: 'ok' }}, untested: ['Simulation with ngspice'] }})")
+        await pg.evaluate(f"__cs('c1', {{ n: 1, summary: 'Lower the **gain** to 4.7 and add `C1` across R2 for stability.', units: [{{ unit: 'sheets/s_amp', op: 'edit', baseRev: 1, newRev: {r} }}], tests: {{ state: 'passed', command: 'python3 scripts/netlist.py state.json', log: 'ok' }}, untested: ['Simulation with ngspice'] }})")
         await pg.wait_for_timeout(NETLIST_MS)
         await M.open_activity(pg); await M.review(pg, 'c1'); await pg.locator('#mdB details summary').click()
         await pg.wait_for_timeout(UI_MS)

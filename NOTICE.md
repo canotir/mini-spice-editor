@@ -6,8 +6,8 @@
 
 | Resource | Use | License |
 |---|---|---|
-| Own code: `artifact/index.html`, `claude/netlist.py`, tests | Editor, netlist algorithm, tests | MIT (this repository) |
-| Own symbols (SVG paths in `artifact/index.html`) | Schematic symbols | MIT (this repository) |
+| Own code: `skill/mini-spice/assets/index.html`, `skill/mini-spice/scripts/netlist.py`, `skill/mini-spice/scripts/page_check.py`, tests | Editor, netlist algorithm, tests | MIT (this repository) |
+| Own symbols (SVG paths in `skill/mini-spice/assets/index.html`) | Schematic symbols | MIT (this repository) |
 | Own generic models `MS_D`, `MS_LED`, `MS_NPN`, `MS_PNP`, `MS_NMOS`, `MS_PMOS`, `MS_OPAMP` | Default device models. Round textbook values, not data of a real part. | MIT (this repository) |
 | `tests/mock.js` | Mock of the project database, based on the Mini Code test mock (github.com/canotir/mini-code-editor) | MIT |
 
